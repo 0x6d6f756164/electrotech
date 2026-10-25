@@ -14,6 +14,7 @@ TABLES = json.loads((Path(__file__).parent.parent / "data" / "cables.json").read
 SECTIONS = TABLES["sections_mm2"]
 IZ_CU = dict(zip(SECTIONS, TABLES["iz_cu_a"]))   # {section: capacity}, copper
 BREAKERS = TABLES["breakers_a"]
+TABLES_ARE_PLACEHOLDERS = TABLES.get("_STATUS", "").startswith("PLACEHOLDER")   # shown as a warning in the GUI
 
 
 def breaker_for(ib):

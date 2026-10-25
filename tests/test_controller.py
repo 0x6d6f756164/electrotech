@@ -13,6 +13,7 @@ class FakeView:
         self.open_path = self.save_path = ""
         self.refreshes = 0
         self.shown_settings = None
+        self.new_load = None                      # (type_key, form values) the 'user' enters, or None = cancel
 
     def set_circuits(self, circuits): self.circuits = circuits
     def refresh_circuits(self): self.refreshes += 1
@@ -23,6 +24,7 @@ class FakeView:
     def show_status(self, message): self.status.append(message)
     def ask_open_path(self): return self.open_path
     def ask_save_path(self): return self.save_path
+    def ask_new_load(self, load_types, build): return None if self.new_load is None else build(*self.new_load)
 
 
 def started():
@@ -89,3 +91,25 @@ def test_save_writes_a_file_that_can_be_reopened():
         view.open_path = view.save_path
         controller.open_file()
     assert len(controller.project.circuits) == 28
+
+
+def test_provisional_tables_are_flagged_in_the_status_bar():
+    controller, view = started()
+    controller.calculate()
+    assert "PROVISOIRES" in view.status[-1]
+
+
+def test_add_load_appends_the_built_circuit_and_cancel_does_nothing():
+    from app.load_types import LOAD_TYPES
+    controller, view = started()
+    before = len(controller.project.circuits)
+    view.new_load = None                                         # user cancels the dialog
+    controller.add_load()
+    assert len(controller.project.circuits) == before
+    t = LOAD_TYPES[0]
+    form = dict(name="Pompe", board="Atelier", count="1", length="30", material="Cu", phase="L1", max_drop="5", hours="100",
+                **{p.key: p.default for p in t.params})
+    view.new_load = (t.key, form)                                # user fills the dialog and clicks OK
+    controller.add_load()
+    assert len(controller.project.circuits) == before + 1 and controller.project.circuits[-1].name == "Pompe"
+    assert view.refreshes >= 2 and "Pompe" in view.status[-1] and controller.project.result is None

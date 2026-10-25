@@ -14,6 +14,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
 from engine.installation import PRESETS_DIR, Source
+from ui.add_load_dialog import AddLoadDialog
 from ui.circuit_table_model import CircuitTableModel
 from ui.plots import draw_phasors
 
@@ -36,6 +37,7 @@ class MainWindow(QMainWindow):
         self.controller = controller
         self.openButton.clicked.connect(controller.open_file)
         self.saveButton.clicked.connect(controller.save_file)
+        self.addLoadButton.clicked.connect(controller.add_load)
         self.addRowButton.clicked.connect(controller.add_circuit)
         self.removeRowButton.clicked.connect(lambda: controller.remove_circuit(self.circuitsTable.currentIndex().row()))
         self.calculateButton.clicked.connect(controller.calculate)
@@ -67,10 +69,15 @@ class MainWindow(QMainWindow):
 
     # ---- dialogs and messages
     def ask_open_path(self):
-        return QFileDialog.getOpenFileName(self, "Ouvrir une installation", str(PRESETS_DIR), "JSON (*.json)")[0]
+        return QFileDialog.getOpenFileName(self, "Ouvrir une installation", str(PRESETS_DIR), "Installations (*.json *.xlsx)")[0]
 
     def ask_save_path(self):
         return QFileDialog.getSaveFileName(self, "Enregistrer l'installation", str(PRESETS_DIR), "JSON (*.json)")[0]
+
+    def ask_new_load(self, load_types, build):
+        """Show the dialog; returns the Circuit it built, or None if the user cancelled."""
+        dialog = AddLoadDialog(self, load_types, build)
+        return dialog.circuit if dialog.exec() else None
 
     def show_error(self, message):
         QMessageBox.warning(self, "Erreur", message)

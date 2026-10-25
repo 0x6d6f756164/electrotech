@@ -10,8 +10,10 @@
     MODEL       engine/   physics, pure Python: loads, cables, totals, compensation, analysis
                 app/project.py   the state: source, circuits, target cos phi, last result
                 app/fields.py    one line per table column: header + how to show / parse it
+                app/load_types.py  one entry per load type (motor, lamp, socket...): nameplate fields -> Circuit
     VIEW        ui/main_window.ui + ui/main_window.py   passive: shows data, forwards clicks
                 ui/circuit_table_model.py               Qt adapter between the table and project.circuits
+                ui/add_load_dialog.ui + .py             'add a load' dialog, form built from load_types
                 ui/plots.py                             matplotlib drawing (phasor diagrams)
     CONTROLLER  app/controller.py   handles user actions, edits the Project, tells the View what to show
                 main.py             creates the three parts and connects them
@@ -23,3 +25,9 @@
 
     data/     tables as JSON (cable capacities are PLACEHOLDERS, see the file)
     presets/  installations as JSON (data_center.json = prototype from the company schema)
+
+## Data from the team
+    data/templates/donnees_projet_template.xlsx   the workbook the data/analysis team fills in (python tools/make_template.py rebuilds it)
+    docs/DEMANDE_DONNEES.md                       what we ask them for, by priority
+    docs/CHECKLIST.md                             project checklist (design and aesthetics is the last item)
+    The app opens a filled workbook directly ("Ouvrir un fichier", .xlsx): sheets Source and Circuits are read today.

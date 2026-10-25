@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from engine.analysis import Analysis, analyze
+from app.importer import import_xlsx
 from engine.installation import Circuit, Source, load_preset, save_preset
 from engine.loads import power_from_s
 
@@ -17,17 +18,22 @@ class Project:
     result: Optional[Analysis] = None       # None = nothing calculated yet, or inputs changed since
 
     def load(self, path):
-        source, circuits, raw = load_preset(path)       # may raise OSError / KeyError / ValueError
+        if str(path).lower().endswith(".xlsx"):         # filled-in Excel template from the data team
+            source, circuits, meta = import_xlsx(path)
+        else:                                           # JSON preset
+            source, circuits, raw = load_preset(path)   # may raise OSError / KeyError / ValueError
+            meta = {k: v for k, v in raw.items() if k not in ("source", "circuits")}
         self.source = source
         self.circuits[:] = circuits                     # same list object: the table model keeps pointing to it
-        self.meta = {k: v for k, v in raw.items() if k not in ("source", "circuits")}
+        self.meta = meta
         self.result = None
 
     def save(self, path):
         save_preset(path, self.source, self.circuits, self.meta)
 
-    def add_circuit(self):
-        self.circuits.append(Circuit("Nouveau circuit", "Principal", 1, power_from_s(1.0, 0.9)))
+    def add_circuit(self, circuit=None):
+        """Append the given circuit, or a blank default one."""
+        self.circuits.append(circuit or Circuit("Nouveau circuit", "Principal", 1, power_from_s(1.0, 0.9)))
         self.result = None
 
     def remove_circuit(self, index):

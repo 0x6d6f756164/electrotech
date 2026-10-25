@@ -72,6 +72,7 @@
          <layout class="QHBoxLayout" name="buttonsLayout">
           <item><widget class="QPushButton" name="openButton"><property name="text"><string>Ouvrir un fichier…</string></property></widget></item>
           <item><widget class="QPushButton" name="saveButton"><property name="text"><string>Enregistrer…</string></property></widget></item>
+          <item><widget class="QPushButton" name="addLoadButton"><property name="text"><string>Ajouter une charge…</string></property></widget></item>
           <item><widget class="QPushButton" name="addRowButton"><property name="text"><string>Ajouter un circuit</string></property></widget></item>
           <item><widget class="QPushButton" name="removeRowButton"><property name="text"><string>Supprimer le circuit</string></property></widget></item>
           <item>

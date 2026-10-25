@@ -35,6 +35,7 @@ class Circuit:
     hours_per_month: float = 0.0                     # running time, used later by the billing
     installed_section_mm2: Optional[float] = None    # what the real installation has (for comparison)
     installed_breaker_a: Optional[int] = None
+    note: str = ""                                   # free remark, e.g. the motor connection chosen ("Couplage triangle")
 
     def current_a(self, source):
         u = source.v_phase if self.phases == 1 else source.v_line
@@ -62,7 +63,7 @@ def load_preset(path):
                 phase=c.get("phase", "L1"), length_m=c["length_m"], material=c["material"],
                 max_drop_pct=c["max_drop_pct"], hours_per_month=c.get("hours_per_month", 0.0),
                 installed_section_mm2=c.get("installed_section_mm2"),
-                installed_breaker_a=c.get("installed_breaker_a"))
+                installed_breaker_a=c.get("installed_breaker_a"), note=c.get("note", ""))
         for c in raw["circuits"]
     ]
     return source, circuits, raw
@@ -80,6 +81,8 @@ def circuit_to_dict(c):
         d["installed_section_mm2"] = c.installed_section_mm2
     if c.installed_breaker_a is not None:
         d["installed_breaker_a"] = c.installed_breaker_a
+    if c.note:
+        d["note"] = c.note
     return d
 
 

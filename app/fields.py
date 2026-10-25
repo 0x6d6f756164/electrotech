@@ -24,6 +24,12 @@ def positive(value):
     return value
 
 
+def non_negative(value):
+    if value < 0:
+        raise ValueError("ne peut pas être négatif")
+    return value
+
+
 def optional_number(text):
     return None if not text.strip() else number(text)
 
@@ -74,6 +80,8 @@ FIELDS = [
     Field("Longueur (m)", lambda c: f"{c.length_m:g}", lambda c, t: setattr(c, "length_m", positive(number(t)))),
     Field("Matériau", lambda c: c.material.capitalize(), lambda c, t: setattr(c, "material", choice(t, ["Cu", "Al"]).lower())),
     Field("Chute max (%)", lambda c: f"{c.max_drop_pct:g}", lambda c, t: setattr(c, "max_drop_pct", positive(number(t)))),
+    Field("Heures/mois", lambda c: f"{c.hours_per_month:g}", lambda c, t: setattr(c, "hours_per_month", non_negative(number(t)))),
     Field("Section installée (mm²)", lambda c: blank_if_none(c.installed_section_mm2), set_section),
     Field("Calibre installé (A)", lambda c: blank_if_none(c.installed_breaker_a), set_breaker),
+    Field("Remarque", lambda c: c.note, lambda c, t: setattr(c, "note", t.strip())),
 ]

@@ -5,6 +5,8 @@ where a fake view stands in for the real window).
 """
 from pathlib import Path
 
+from app.load_types import LOAD_TYPES, make_circuit
+from engine.cables import TABLES_ARE_PLACEHOLDERS
 from engine.installation import PRESETS_DIR
 
 DEFAULT_FILE = PRESETS_DIR / "data_center.json"
@@ -52,6 +54,19 @@ class Controller:
         self.project.add_circuit()
         self.view.refresh_circuits()
 
+    def add_load(self):
+        """Open the 'add a load' dialog. The dialog calls make_load when the user clicks OK and shows its error if any."""
+        self.sync_settings()                                    # motors/sockets depend on the source voltage typed in the form
+        circuit = self.view.ask_new_load(LOAD_TYPES, self.make_load)
+        if circuit is None:                                     # cancelled
+            return
+        self.project.add_circuit(circuit)
+        self.view.refresh_circuits()
+        self.view.show_status(f"Charge ajoutée : {circuit.name} ({circuit.power.s_kva:.2f} kVA)")
+
+    def make_load(self, type_key, values):
+        return make_circuit(type_key, values, self.project.source)
+
     def remove_circuit(self, row):
         if 0 <= row < len(self.project.circuits):
             self.project.remove_circuit(row)
@@ -76,4 +91,7 @@ class Controller:
             return
         self.view.show_results(self.project)
         failures = sum(1 for row in result.rows if row.sizing is None or not row.sizing.ok)
-        self.view.show_status("Calcul terminé" + (f" : {failures} circuit(s) non conforme(s)" if failures else ""))
+        message = "Calcul terminé" + (f" : {failures} circuit(s) non conforme(s)" if failures else "")
+        if TABLES_ARE_PLACEHOLDERS:
+            message += "  |  ATTENTION : tables de câbles PROVISOIRES (data/cables.json)"
+        self.view.show_status(message)
