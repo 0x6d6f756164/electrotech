@@ -1,0 +1,140 @@
+"""The View. It is "passive": it shows things and forwards clicks to the controller, nothing else.
+No decision and no electrical formula lives here.
+The layout comes from main_window.ui (Qt Designer); loadUi() turns every widget name of the .ui into self.<name>.
+"""
+from cmath import phase
+from math import degrees
+from pathlib import Path
+
+from PyQt6 import uic
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QTableWidgetItem
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+
+from engine.installation import PRESETS_DIR, Source
+from ui.circuit_table_model import CircuitTableModel
+from ui.plots import draw_phasors
+
+UI_FILE = Path(__file__).with_name("main_window.ui")
+DECIDED_BY = {"current capacity": "courant admissible", "voltage drop": "chute de tension"}
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        uic.loadUi(str(UI_FILE), self)
+
+        # the phasor figure lives inside the empty "currentsHost" widget of the .ui
+        self.figure = Figure(figsize=(9, 4))
+        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.currentsHostLayout.addWidget(self.canvas)
+
+    def set_controller(self, controller):
+        """Connect signals (button clicks) to the controller's methods."""
+        self.controller = controller
+        self.openButton.clicked.connect(controller.open_file)
+        self.saveButton.clicked.connect(controller.save_file)
+        self.addRowButton.clicked.connect(controller.add_circuit)
+        self.removeRowButton.clicked.connect(lambda: controller.remove_circuit(self.circuitsTable.currentIndex().row()))
+        self.calculateButton.clicked.connect(controller.calculate)
+
+    # ================================================================== methods the controller calls
+    # ---- the input table
+    def set_circuits(self, circuits):
+        self.model = CircuitTableModel(circuits)
+        self.model.edited.connect(self.controller.inputs_changed)
+        self.model.invalid_input.connect(self.show_status)
+        self.circuitsTable.setModel(self.model)
+
+    def refresh_circuits(self):
+        self.model.refresh()
+        self.circuitsTable.resizeColumnsToContents()
+
+    # ---- the source form
+    def show_settings(self, source, target_cos, step_kvar):
+        self.sourceTypeCombo.setCurrentIndex(0 if source.phases == 3 else 1)
+        self.vPhaseSpin.setValue(source.v_phase)
+        self.freqSpin.setValue(source.freq_hz)
+        self.targetCosSpin.setValue(target_cos)
+        self.stepSpin.setValue(step_kvar)
+
+    def read_settings(self):
+        source = Source(phases=3 if self.sourceTypeCombo.currentIndex() == 0 else 1,
+                        v_phase=self.vPhaseSpin.value(), freq_hz=self.freqSpin.value())
+        return source, self.targetCosSpin.value(), self.stepSpin.value()
+
+    # ---- dialogs and messages
+    def ask_open_path(self):
+        return QFileDialog.getOpenFileName(self, "Ouvrir une installation", str(PRESETS_DIR), "JSON (*.json)")[0]
+
+    def ask_save_path(self):
+        return QFileDialog.getSaveFileName(self, "Enregistrer l'installation", str(PRESETS_DIR), "JSON (*.json)")[0]
+
+    def show_error(self, message):
+        QMessageBox.warning(self, "Erreur", message)
+
+    def show_status(self, message):
+        self.statusbar.showMessage(message)
+
+    # ---- results
+    def show_results(self, project):
+        self.show_cables(project.result)
+        self.show_power(project)
+        self.show_currents(project.result)
+        self.tabs.setCurrentWidget(self.tabCables)
+
+    @staticmethod
+    def fill(table, headers, rows, red_rows=()):
+        table.setColumnCount(len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.setRowCount(len(rows))
+        for r, values in enumerate(rows):
+            for col, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)       # results are read-only
+                if r in red_rows:
+                    item.setBackground(QColor("#f8d7da"))
+                table.setItem(r, col, item)
+        table.resizeColumnsToContents()
+
+    def show_cables(self, result):
+        rows, red = [], []
+        for r, row in enumerate(result.rows):
+            c, s = row.circuit, row.sizing
+            installed = "" if c.installed_section_mm2 is None else f"{c.installed_section_mm2:g}"
+            if s is None:
+                rows.append([c.name, f"{c.power.s_kva:.1f}", f"{row.ib:.1f}", "", "", installed, "", "", row.error, ""])
+                red.append(r)
+                continue
+            rows.append([c.name, f"{c.power.s_kva:.1f}", f"{s.ib:.1f}", s.breaker_a, f"{s.section_mm2:g}", installed,
+                         f"{s.drop_pct:.2f}", f"{c.max_drop_pct:g}",
+                         "OK" if s.ok else "Chute de tension trop élevée", DECIDED_BY[s.limited_by]])
+            if not s.ok:
+                red.append(r)
+        self.fill(self.cablesTable, ["Circuit", "S (kVA)", "Ib (A)", "Calibre (A)", "Section (mm²)", "Installée (mm²)",
+                                     "Chute (%)", "Limite (%)", "Conformité", "Section imposée par"], rows, red)
+
+    def show_power(self, project):
+        comp, a = project.result.compensation, project.result.compensation.after
+        rows = [[board, f"{p.p_kw:.1f}", f"{p.q_kvar:.1f}", f"{p.s_kva:.1f}", f"{p.cos_phi:.3f}"]
+                for board, p in project.result.totals.items()]
+        rows.append(["TOTAL après compensation", f"{a.p_kw:.1f}", f"{a.q_kvar:.1f}", f"{a.s_kva:.1f}", f"{a.cos_phi:.3f}"])
+        self.fill(self.totalsTable, ["Tableau", "P (kW)", "Q (kvar)", "S (kVA)", "cos φ"], rows)
+
+        if project.source.phases == 3:
+            caps = f"{comp.c_delta_uf:.0f} µF par condensateur en triangle ({comp.c_star_uf:.0f} µF en étoile)"
+        else:
+            caps = f"{comp.c_star_uf:.0f} µF (un seul condensateur)"
+        self.compensationLabel.setText(
+            f"Pour atteindre cos φ = {project.target_cos:.2f} : Qc nécessaire = {comp.qc_needed_kvar:.1f} kvar, "
+            f"batterie installée = {comp.qc_installed_kvar:.0f} kvar, soit {caps}. cos φ obtenu = {a.cos_phi:.3f}.")
+
+    def show_currents(self, result):
+        before, after = result.currents_before, result.currents_after
+        rows = [[name, f"{abs(before[name]):.1f}", f"{degrees(phase(before[name])):.1f}",
+                 f"{abs(after[name]):.1f}", f"{degrees(phase(after[name])):.1f}"] for name in ("L1", "L2", "L3", "N")]
+        self.fill(self.currentsTable, ["Conducteur", "|I| avant (A)", "Angle avant (°)", "|I| après (A)", "Angle après (°)"], rows)
+        draw_phasors(self.figure, before, after)
+        self.canvas.draw_idle()

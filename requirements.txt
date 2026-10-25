@@ -1,2 +1,3 @@
+PyQt6
+matplotlib
 pytest
-# GUI + charts will be added at Step 0 of the UI (Qt binding depends on your class)

@@ -18,7 +18,10 @@ BREAKERS = TABLES["breakers_a"]
 
 def breaker_for(ib):
     """Smallest standard breaker rating that is >= the load current."""
-    return next(r for r in BREAKERS if r >= ib)       # StopIteration only if ib > largest breaker
+    rating = next((r for r in BREAKERS if r >= ib), None)
+    if rating is None:
+        raise ValueError(f"{ib:.0f} A is above the largest standard breaker ({BREAKERS[-1]} A): split the circuit")
+    return rating
 
 
 def capacity_a(section, material="cu"):

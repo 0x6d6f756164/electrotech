@@ -42,7 +42,7 @@ class Power:
 
     @property
     def cos_phi(self):
-        return self.p_kw / self.s_kva
+        return self.p_kw / self.s_kva if self.s_kva else 1.0     # an empty installation counts as cos_phi = 1
 
     def __add__(self, other):
         """Total of two loads: P and Q ADD, but S does not (it is recomputed from P and Q)."""
@@ -56,6 +56,8 @@ class Power:
 
 def power_from_p(p_kw, cos_phi):
     """P and cos_phi -> full power triangle. Q = P * tan(phi)."""
+    if not 0 < cos_phi <= 1:
+        raise ValueError(f"cos_phi must be in ]0, 1], got {cos_phi}")
     return Power(p_kw, p_kw * tan(acos(cos_phi)), p_kw / cos_phi)
 
 

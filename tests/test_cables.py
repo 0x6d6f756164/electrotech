@@ -1,4 +1,4 @@
-from pytest import approx
+from pytest import approx, raises
 from engine.cables import breaker_for, capacity_a, size_circuit, voltage_drop
 
 
@@ -32,3 +32,8 @@ def test_aluminium_needs_a_bigger_section():
 
 def test_impossible_voltage_drop_is_reported_not_hidden():
     assert size_circuit(37, 5000, phases=1).ok is False
+
+
+def test_current_above_largest_breaker_gives_a_clear_error():
+    with raises(ValueError):
+        breaker_for(10_000)

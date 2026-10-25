@@ -1,0 +1,20 @@
+"""Start the application:  python main.py
+
+The three MVC parts are created here and wired together:
+    Project (state) <- Controller -> MainWindow (view)
+"""
+import sys
+
+from PyQt6.QtWidgets import QApplication
+
+from app.controller import Controller
+from app.project import Project
+from ui.main_window import MainWindow
+
+qt_app = QApplication(sys.argv)
+window = MainWindow()
+controller = Controller(Project(), window)
+window.set_controller(controller)       # buttons -> controller methods
+controller.start()                      # builds the table and loads the default installation
+window.show()
+sys.exit(qt_app.exec())
