@@ -1,0 +1,10 @@
+{
+  "_STATUS": "PLACEHOLDER VALUES - approximate, for prototyping only. Replace iz_cu_a with the verified NF C 15-100 / IEC 60364-5-52 table for the chosen installation method (and PVC/XLPE).",
+  "_assumption": "iz_cu_a = copper, 3 loaded conductors, installation method C, PVC insulation, 30 C ambient, no grouping",
+  "sections_mm2": [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240],
+  "iz_cu_a":      [17.5, 24, 32, 41, 57, 76, 101, 125, 151, 192, 232, 269, 309, 353, 415],
+  "al_factor": 0.78,
+  "rho_ohm_mm2_per_m": {"cu": 0.0225, "al": 0.036},
+  "lambda_ohm_per_m": 0.00008,
+  "breakers_a": [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630]
+}
