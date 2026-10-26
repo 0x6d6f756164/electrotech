@@ -5,7 +5,9 @@ where a fake view stands in for the real window).
 """
 from pathlib import Path
 
+from app.balance_summary import summary
 from app.load_types import LOAD_TYPES, make_circuit
+from engine.balancing import apply_balance, balance_phases
 from engine.cables import TABLES_ARE_PLACEHOLDERS
 from engine.installation import PRESETS_DIR
 
@@ -63,6 +65,23 @@ class Controller:
         self.project.add_circuit(circuit)
         self.view.refresh_circuits()
         self.view.show_status(f"Charge ajoutée : {circuit.name} ({circuit.power.s_kva:.2f} kVA)")
+
+    def balance_phases(self):
+        """Propose a better split of the single-phase circuits over L1/L2/L3, apply it if the user agrees, then recalculate."""
+        self.sync_settings()
+        if self.project.source.phases != 3 or not self.project.circuits:
+            self.view.show_status("Équilibrage des phases : il faut une source triphasée et au moins un circuit.")
+            return
+        proposal = balance_phases(self.project.circuits, self.project.source)
+        if not proposal.moves:
+            self.view.show_status(summary(proposal))
+            return
+        if not self.view.ask_confirmation("Équilibrer les phases", summary(proposal)):
+            return
+        apply_balance(self.project.circuits, proposal)
+        self.project.invalidate()
+        self.view.refresh_circuits()
+        self.calculate()                                         # show the new diagram right away
 
     def make_load(self, type_key, values):
         return make_circuit(type_key, values, self.project.source)

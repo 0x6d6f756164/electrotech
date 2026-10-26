@@ -7,9 +7,10 @@
 
 ## Architecture (MVC)
 
-    MODEL       engine/   physics, pure Python: loads, cables, totals, compensation, analysis
+    MODEL       engine/   physics, pure Python: loads, cables, totals, compensation, balancing, analysis
                 app/project.py   the state: source, circuits, target cos phi, last result
                 app/fields.py    one line per table column: header + how to show / parse it
+                app/balance_summary.py  text of the 'balance the phases?' confirmation
                 app/load_types.py  one entry per load type (motor, lamp, socket...): nameplate fields -> Circuit
     VIEW        ui/main_window.ui + ui/main_window.py   passive: shows data, forwards clicks
                 ui/circuit_table_model.py               Qt adapter between the table and project.circuits

@@ -42,6 +42,7 @@ class MainWindow(QMainWindow):
         self.saveButton.clicked.connect(controller.save_file)
         self.addLoadButton.clicked.connect(controller.add_load)
         self.addRowButton.clicked.connect(controller.add_circuit)
+        self.balanceButton.clicked.connect(controller.balance_phases)
         self.removeRowButton.clicked.connect(lambda: controller.remove_circuit(self.circuitsTable.currentIndex().row()))
         self.calculateButton.clicked.connect(controller.calculate)
 
@@ -81,6 +82,10 @@ class MainWindow(QMainWindow):
         """Show the dialog; returns the Circuit it built, or None if the user cancelled."""
         dialog = AddLoadDialog(self, load_types, build)
         return dialog.circuit if dialog.exec() else None
+
+    def ask_confirmation(self, title, text):
+        buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        return QMessageBox.question(self, title, text, buttons) == QMessageBox.StandardButton.Yes
 
     def show_error(self, message):
         QMessageBox.warning(self, "Erreur", message)

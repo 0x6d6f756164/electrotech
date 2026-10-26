@@ -8,11 +8,12 @@ from engine.installation import Source
 class FakeView:
     """Stands in for the real window: records what the controller asks it to do. No Qt needed."""
     def __init__(self):
-        self.errors, self.status, self.results = [], [], []
+        self.errors, self.status, self.results, self.confirmations = [], [], [], []
         self.settings = (Source(), 0.95, 5.0)
         self.open_path = self.save_path = ""
         self.refreshes = 0
         self.shown_settings = None
+        self.confirm = True                       # answer of the 'are you sure?' box
         self.new_load = None                      # (type_key, form values) the 'user' enters, or None = cancel
 
     def set_circuits(self, circuits): self.circuits = circuits
@@ -24,6 +25,7 @@ class FakeView:
     def show_status(self, message): self.status.append(message)
     def ask_open_path(self): return self.open_path
     def ask_save_path(self): return self.save_path
+    def ask_confirmation(self, title, text): self.confirmations.append(text); return self.confirm
     def ask_new_load(self, load_types, build): return None if self.new_load is None else build(*self.new_load)
 
 
@@ -113,3 +115,28 @@ def test_add_load_appends_the_built_circuit_and_cancel_does_nothing():
     controller.add_load()
     assert len(controller.project.circuits) == before + 1 and controller.project.circuits[-1].name == "Pompe"
     assert view.refreshes >= 2 and "Pompe" in view.status[-1] and controller.project.result is None
+
+
+def test_balancing_asks_first_and_changes_nothing_when_refused():
+    controller, view = started()
+    phases_before = [c.phase for c in controller.project.circuits]
+    view.confirm = False
+    controller.balance_phases()
+    assert len(view.confirmations) == 1 and "circuit(s) monophasé(s)" in view.confirmations[0]
+    assert [c.phase for c in controller.project.circuits] == phases_before and view.results == []
+
+
+def test_balancing_applies_then_recalculates_with_a_lower_neutral():
+    controller, view = started()
+    controller.calculate()
+    before = abs(view.results[-1].currents_before["N"])
+    controller.balance_phases()
+    assert len(view.results) == 2                                   # the diagram was refreshed
+    assert abs(view.results[-1].currents_before["N"]) < 0.3 * before
+
+
+def test_balancing_a_single_phase_source_just_explains():
+    controller, view = started()
+    view.settings = (Source(phases=1), 0.95, 5.0)
+    controller.balance_phases()
+    assert view.confirmations == [] and "triphasée" in view.status[-1]

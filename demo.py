@@ -1,5 +1,6 @@
 """Console demo of the engine on the data center preset. Run:  python demo.py"""
 from engine.analysis import analyze
+from engine.balancing import balance_phases
 from engine.installation import PRESETS_DIR, load_preset
 
 source, circuits, raw = load_preset(PRESETS_DIR / "data_center.json")
@@ -29,3 +30,7 @@ print(f"Qc needed {comp.qc_needed_kvar:.1f} kvar -> bank {comp.qc_installed_kvar
 print("\n--- Phase currents (A) ---")
 for ph in ("L1", "L2", "L3", "N"):
     print(f"{ph}: before {abs(a.currents_before[ph]):7.1f}   after {abs(a.currents_after[ph]):7.1f}")
+
+b = balance_phases(circuits, source)
+print(f"\n--- Phase balancing ({len(b.moves)} circuits would change phase) ---")
+print(f"neutral {b.neutral_before:.1f} -> {b.neutral_after:.1f} A | spread between phases {b.spread_before:.1f} -> {b.spread_after:.1f} A")
