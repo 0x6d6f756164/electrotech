@@ -16,7 +16,7 @@ from matplotlib.figure import Figure
 from engine.installation import PRESETS_DIR, Source
 from ui.add_load_dialog import AddLoadDialog
 from ui.circuit_table_model import CircuitTableModel
-from ui.plots import draw_phasors
+from ui.plots import PhasorPlot
 
 UI_FILE = Path(__file__).with_name("main_window.ui")
 DECIDED_BY = {"current capacity": "courant admissible", "voltage drop": "chute de tension"}
@@ -28,9 +28,12 @@ class MainWindow(QMainWindow):
         uic.loadUi(str(UI_FILE), self)
 
         # the phasor figure lives inside the empty "currentsHost" widget of the .ui
-        self.figure = Figure(figsize=(9, 4))
+        self.figure = Figure(figsize=(10, 5))
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.currentsHostLayout.addWidget(self.canvas)
+        self.phasor_plot = PhasorPlot(self.figure)
+        self.canvas.mpl_connect("motion_notify_event", self.on_mouse_move)       # hover tooltips on the diagram
+        self.canvas.mpl_connect("figure_leave_event", self.on_mouse_leave)
 
     def set_controller(self, controller):
         """Connect signals (button clicks) to the controller's methods."""
@@ -85,11 +88,20 @@ class MainWindow(QMainWindow):
     def show_status(self, message):
         self.statusbar.showMessage(message)
 
+    # ---- hover on the current diagram
+    def on_mouse_move(self, event):
+        if self.phasor_plot.on_move(event):
+            self.canvas.draw_idle()
+
+    def on_mouse_leave(self, event):
+        if self.phasor_plot.on_leave(event):
+            self.canvas.draw_idle()
+
     # ---- results
     def show_results(self, project):
         self.show_cables(project.result)
         self.show_power(project)
-        self.show_currents(project.result)
+        self.show_currents(project)
         self.tabs.setCurrentWidget(self.tabCables)
 
     @staticmethod
@@ -138,10 +150,10 @@ class MainWindow(QMainWindow):
             f"Pour atteindre cos φ = {project.target_cos:.2f} : Qc nécessaire = {comp.qc_needed_kvar:.1f} kvar, "
             f"batterie installée = {comp.qc_installed_kvar:.0f} kvar, soit {caps}. cos φ obtenu = {a.cos_phi:.3f}.")
 
-    def show_currents(self, result):
-        before, after = result.currents_before, result.currents_after
+    def show_currents(self, project):
+        before, after = project.result.currents_before, project.result.currents_after
         rows = [[name, f"{abs(before[name]):.1f}", f"{degrees(phase(before[name])):.1f}",
                  f"{abs(after[name]):.1f}", f"{degrees(phase(after[name])):.1f}"] for name in ("L1", "L2", "L3", "N")]
         self.fill(self.currentsTable, ["Conducteur", "|I| avant (A)", "Angle avant (°)", "|I| après (A)", "Angle après (°)"], rows)
-        draw_phasors(self.figure, before, after)
+        self.phasor_plot.draw(*project.arrows)
         self.canvas.draw_idle()

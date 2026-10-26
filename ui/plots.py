@@ -1,25 +1,126 @@
-"""Matplotlib drawing only (no Qt here), so it can be tested without a window."""
-from cmath import phase
+"""Matplotlib drawing of the current diagram + hover tooltips. No Qt here (the window forwards the mouse events),
+so it can be tested with a plain matplotlib figure.
+"""
+from cmath import rect
+from dataclasses import dataclass
+from math import radians
+
+from app.phasors import nearest_arrow
 
 COLORS = {"L1": "tab:brown", "L2": "black", "L3": "tab:red", "N": "tab:blue"}
+LINE_WIDTH = {"load": 1.3, "capacitor": 1.6, "neutral": 2.2, "total": 2.8}
+HOVER_FACTOR = 2.0
+ARROW_STYLE = {"load": "->,head_length=0.25,head_width=0.12"}              # small heads: many loads are chained
 
 
-def draw_phasors(fig, before, after):
-    """Two polar diagrams side by side: phase currents before and after compensation.
+@dataclass
+class Panel:
+    ax: object
+    arrows: list
+    artists: list           # one matplotlib annotation per arrow (same order as `arrows`)
+    tooltip: object
+    threshold: float        # how close (in amperes) the mouse must be to an arrow to select it
 
-    Each current is an arrow: its LENGTH is the magnitude (A), its ANGLE is the phase shift.
-    """
-    fig.clear()
-    rmax = max(abs(v) for d in (before, after) for v in d.values()) * 1.25 or 1     # same scale on both plots
-    for k, (title, currents) in enumerate((("Avant compensation", before), ("Après compensation", after)), start=1):
-        ax = fig.add_subplot(1, 2, k, projection="polar")
+
+class PhasorPlot:
+    """Two diagrams (before / after compensation). Each current is an arrow; the circuits of a phase are chained
+    head-to-tail, so the end of the chain is the phase current (graphical vector sum)."""
+
+    def __init__(self, fig):
+        self.fig = fig
+        self.panels = []
+        self.hover = None               # (panel index, arrow index) under the mouse, or None
+
+    # ------------------------------------------------------------ drawing
+    def draw(self, before, after):
+        self.fig.clear()
+        self.panels, self.hover = [], None
+        points = [p for arrows in (before, after) for a in arrows for p in (a.start, a.end)]
+        limit = max((abs(p) for p in points), default=1.0) * 1.2 or 1.0         # same scale on both diagrams
+        for k, (title, arrows) in enumerate((("Avant compensation", before), ("Après compensation", after)), start=1):
+            ax = self.fig.add_subplot(1, 2, k)
+            self.draw_axes(ax, title, limit)
+            artists = [self.draw_arrow(ax, a, i) for i, a in enumerate(arrows)]
+            tooltip = ax.annotate("", xy=(0, 0), xytext=(12, 12), textcoords="offset points", fontsize=8, zorder=10,
+                                  bbox=dict(boxstyle="round", fc="white", ec="0.4"), visible=False)
+            self.panels.append(Panel(ax, arrows, artists, tooltip, 0.03 * limit))
+        self.fig.tight_layout()
+
+    @staticmethod
+    def draw_axes(ax, title, limit):
+        ax.set_xlim(-limit, limit)
+        ax.set_ylim(-limit, limit)
+        ax.set_aspect("equal")
+        ax.axhline(0, color="0.85", lw=0.8)
+        ax.axvline(0, color="0.85", lw=0.8)
+        for name, degrees_ in (("V1", 0), ("V2", -120), ("V3", 120)):           # voltage references
+            end = rect(0.92 * limit, radians(degrees_))
+            ax.plot([0, end.real], [0, end.imag], color="0.75", ls=":", lw=1)
+            ax.text(end.real, end.imag, name, color="0.55", fontsize=8)
         ax.set_title(title, fontsize=10)
-        ax.set_ylim(0, rmax)
-        for name, value in currents.items():
-            if abs(value) < 0.01:                       # nothing to draw (e.g. neutral of a balanced load)
-                continue
-            ax.annotate("", xy=(phase(value), abs(value)), xytext=(0, 0),
-                        arrowprops=dict(arrowstyle="->", color=COLORS[name], lw=2))
-            ax.text(phase(value), abs(value) * 1.08, f"{name} {abs(value):.0f} A",
-                    color=COLORS[name], ha="center", va="center", fontsize=8)
-    fig.tight_layout()
+        ax.set_xlabel("Partie réelle (A)", fontsize=8)
+        ax.set_ylabel("Partie imaginaire (A)", fontsize=8)
+        ax.tick_params(labelsize=7)
+
+    @staticmethod
+    def draw_arrow(ax, a, index):
+        color = "tab:green" if a.kind == "capacitor" else COLORS[a.conductor]
+        alpha = 0.55 if a.kind == "load" and index % 2 else 1.0                  # alternate shades to tell chained loads apart
+        artist = ax.annotate("", xy=(a.end.real, a.end.imag), xytext=(a.start.real, a.start.imag),
+                             arrowprops=dict(arrowstyle=ARROW_STYLE.get(a.kind, "->"), color=color, lw=LINE_WIDTH[a.kind], alpha=alpha,
+                                             ls="--" if a.kind == "capacitor" else "-", shrinkA=0, shrinkB=0))
+        if a.kind in ("total", "neutral"):
+            ax.text(a.end.real, a.end.imag, f" {a.conductor} {abs(a.vector):.0f} A", color=color, fontsize=8, va="center")
+        return artist
+
+    # ------------------------------------------------------------ mouse
+    def on_move(self, event):
+        """Call with every mouse-move event. Returns True when the figure must be redrawn."""
+        hit = None
+        if event.inaxes is not None and event.xdata is not None:
+            for p, panel in enumerate(self.panels):
+                if panel.ax is event.inaxes:
+                    a = nearest_arrow(panel.arrows, complex(event.xdata, event.ydata), panel.threshold)
+                    hit = None if a is None else (p, a)
+        changed = hit != self.hover
+        if changed:
+            self.set_highlight(self.hover, False)
+            self.set_highlight(hit, True)
+            self.hover = hit
+        for p, panel in enumerate(self.panels):
+            shown = hit is not None and hit[0] == p
+            panel.ax.set_zorder(5 if shown else 0)
+            if shown:
+                self.place_tooltip(panel, panel.arrows[hit[1]].text, event)
+            elif panel.tooltip.get_visible():
+                panel.tooltip.set_visible(False)
+                changed = True
+        return changed or hit is not None                # the tooltip follows the mouse while it is over an arrow
+
+    def on_leave(self, event=None):
+        """The mouse left the figure."""
+        was_active = self.hover is not None
+        self.set_highlight(self.hover, False)
+        self.hover = None
+        for panel in self.panels:
+            was_active = was_active or panel.tooltip.get_visible()
+            panel.tooltip.set_visible(False)
+            panel.ax.set_zorder(0)
+        return was_active
+
+    def set_highlight(self, hit, on):
+        if hit is None:
+            return
+        p, a = hit
+        arrow = self.panels[p].arrows[a]
+        self.panels[p].artists[a].arrow_patch.set_linewidth(LINE_WIDTH[arrow.kind] * (HOVER_FACTOR if on else 1))
+
+    @staticmethod
+    def place_tooltip(panel, text, event):
+        tip = panel.tooltip
+        tip.set_text(text)
+        tip.xy = (event.xdata, event.ydata)
+        right_half = event.xdata > 0                      # keep the box inside the axes
+        tip.set_position((-12 if right_half else 12, 12))
+        tip.set_ha("right" if right_half else "left")
+        tip.set_visible(True)

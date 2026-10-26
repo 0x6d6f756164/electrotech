@@ -74,7 +74,7 @@ class Controller:
 
     def inputs_changed(self):
         """Called when a cell is edited: the displayed results no longer match the inputs."""
-        self.project.result = None
+        self.project.invalidate()
         self.view.show_status("Données modifiées : relancez le calcul.")
 
     # ---- calculation
