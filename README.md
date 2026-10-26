@@ -15,6 +15,7 @@
     VIEW        ui/main_window.ui + ui/main_window.py   passive: shows data, forwards clicks
                 ui/circuit_table_model.py               Qt adapter between the table and project.circuits
                 ui/add_load_dialog.ui + .py             'add a load' dialog, form built from load_types
+                ui/charts.py                            the four result charts (sections, voltage drops, powers, currents)
                 ui/plots.py                             matplotlib drawing of the current diagrams + hover tooltips
                 app/phasors.py                          arrows (one per circuit, chained per phase), tooltip texts, hover geometry
     CONTROLLER  app/controller.py   handles user actions, edits the Project, tells the View what to show

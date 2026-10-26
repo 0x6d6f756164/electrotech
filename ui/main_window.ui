@@ -121,6 +121,18 @@
        </layout>
       </widget>
 
+      <widget class="QWidget" name="tabCharts">
+       <attribute name="title"><string>Graphiques</string></attribute>
+       <layout class="QVBoxLayout" name="chartsLayout">
+        <item><widget class="QComboBox" name="chartCombo"/></item>
+        <item>
+         <widget class="QWidget" name="chartsHost">
+          <layout class="QVBoxLayout" name="chartsHostLayout"/>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
      </widget>
     </item>
    </layout>

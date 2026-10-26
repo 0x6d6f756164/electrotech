@@ -15,6 +15,7 @@ from matplotlib.figure import Figure
 
 from engine.installation import PRESETS_DIR, Source
 from ui.add_load_dialog import AddLoadDialog
+from ui.charts import CHART_NAMES, draw_chart
 from ui.circuit_table_model import CircuitTableModel
 from ui.plots import PhasorPlot
 
@@ -34,6 +35,14 @@ class MainWindow(QMainWindow):
         self.phasor_plot = PhasorPlot(self.figure)
         self.canvas.mpl_connect("motion_notify_event", self.on_mouse_move)       # hover tooltips on the diagram
         self.canvas.mpl_connect("figure_leave_event", self.on_mouse_leave)
+
+        # the "Graphiques" tab: a combo box picks which chart is drawn in the host widget
+        self.chart_figure = Figure(figsize=(10, 6))
+        self.chart_canvas = FigureCanvasQTAgg(self.chart_figure)
+        self.chartsHostLayout.addWidget(self.chart_canvas)
+        self.chartCombo.addItems(CHART_NAMES)
+        self.chartCombo.currentIndexChanged.connect(self.redraw_chart)
+        self.last_project = None
 
     def set_controller(self, controller):
         """Connect signals (button clicks) to the controller's methods."""
@@ -104,10 +113,17 @@ class MainWindow(QMainWindow):
 
     # ---- results
     def show_results(self, project):
+        self.last_project = project
+        self.redraw_chart()
         self.show_cables(project.result)
         self.show_power(project)
         self.show_currents(project)
         self.tabs.setCurrentWidget(self.tabCables)
+
+    def redraw_chart(self):
+        if self.last_project is not None and self.last_project.result is not None:
+            draw_chart(self.chart_figure, self.chartCombo.currentText(), self.last_project)
+            self.chart_canvas.draw_idle()
 
     @staticmethod
     def fill(table, headers, rows, red_rows=()):
