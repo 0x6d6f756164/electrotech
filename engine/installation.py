@@ -22,6 +22,15 @@ class Source:
         return self.v_phase * sqrt(3)
 
 
+@dataclass(frozen=True)
+class Conditions:
+    """Installation conditions that change a cable's current capacity (NF C 15-100)."""
+    method: str = "C"           # installation method letter (B, C, E, F...)
+    insulation: str = "PVC"     # PVC or PR (cross-linked polyethylene)
+    ambient_c: float = 30.0     # ambient air temperature
+    grouped: int = 1            # number of circuits sharing the same route / conduit
+
+
 @dataclass
 class Circuit:
     name: str
@@ -36,10 +45,19 @@ class Circuit:
     installed_section_mm2: Optional[float] = None    # what the real installation has (for comparison)
     installed_breaker_a: Optional[int] = None
     note: str = ""                                   # free remark, e.g. the motor connection chosen ("Couplage triangle")
+    method: Optional[str] = None                     # installation method; None = the installation's default
+    insulation: Optional[str] = None                 # None = the installation's default
+    grouped: int = 1                                 # circuits sharing the same route (reduces the cable capacity)
 
     def current_a(self, source):
         u = source.v_phase if self.phases == 1 else source.v_line
         return current_a(self.power.s_kva, self.phases, u)
+
+
+def conditions_of(c, defaults):
+    """The conditions that apply to circuit c: its own method/insulation/grouping, else the installation defaults."""
+    return Conditions(method=c.method or defaults.method, insulation=c.insulation or defaults.insulation,
+                      ambient_c=defaults.ambient_c, grouped=c.grouped)
 
 
 def validate(source, circuits):
@@ -63,7 +81,8 @@ def load_preset(path):
                 phase=c.get("phase", "L1"), length_m=c["length_m"], material=c["material"],
                 max_drop_pct=c["max_drop_pct"], hours_per_month=c.get("hours_per_month", 0.0),
                 installed_section_mm2=c.get("installed_section_mm2"),
-                installed_breaker_a=c.get("installed_breaker_a"), note=c.get("note", ""))
+                installed_breaker_a=c.get("installed_breaker_a"), note=c.get("note", ""),
+                method=c.get("method"), insulation=c.get("insulation"), grouped=c.get("grouped", 1))
         for c in raw["circuits"]
     ]
     return source, circuits, raw
@@ -83,6 +102,12 @@ def circuit_to_dict(c):
         d["installed_breaker_a"] = c.installed_breaker_a
     if c.note:
         d["note"] = c.note
+    if c.method:
+        d["method"] = c.method
+    if c.insulation:
+        d["insulation"] = c.insulation
+    if c.grouped != 1:
+        d["grouped"] = c.grouped
     return d
 
 

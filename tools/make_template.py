@@ -90,11 +90,13 @@ def build():
 
     # ---- circuits: same columns as the table in the application
     headers = [f.header for f in FIELDS]
-    ws = table_sheet(wb, "Circuits", headers, [[
-        "EXEMPLE - PDU 1.1", "UPS1", 1, 8.5, 0.95, "L1", 20, "Cu", 5, 720, 10, 40]])
+    example = {"Circuit": "EXEMPLE - PDU 1.1", "Tableau": "UPS1", "Phases": 1, "S (kVA)": 8.5, "cos φ": 0.95, "Phase": "L1",
+               "Longueur (m)": 20, "Matériau": "Cu", "Chute max (%)": 5, "Heures/mois": 720, "Mode de pose": "C", "Isolant": "PVC",
+               "Groupés": 1, "Section installée (mm²)": 10, "Calibre installé (A)": 40}
+    ws = table_sheet(wb, "Circuits", headers, [[example.get(h) for h in headers]])
     for col in range(1, len(headers) + 1):
         ws.cell(row=2, column=col).font = Font(italic=True, color="808080")
-    for header, options in (("Phases", "1,3"), ("Phase", "L1,L2,L3"), ("Matériau", "Cu,Al")):
+    for header, options in (("Phases", "1,3"), ("Phase", "L1,L2,L3"), ("Matériau", "Cu,Al"), ("Mode de pose", "B,C,E,F"), ("Isolant", "PVC,PR")):
         dv = DataValidation(type="list", formula1=f'"{options}"', allow_blank=True)
         ws.add_data_validation(dv)
         letter = get_column_letter(headers.index(header) + 1)

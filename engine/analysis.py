@@ -4,7 +4,7 @@ from typing import Optional
 
 from engine.cables import Sizing, size_circuit
 from engine.compensation import Compensation, compensate
-from engine.installation import Circuit, validate
+from engine.installation import Circuit, Conditions, conditions_of, validate
 from engine.totals import phase_currents, total_power
 
 
@@ -25,18 +25,21 @@ class Analysis:
     currents_after: dict
 
 
-def size_row(c, source):
+def size_row(c, source, defaults):
     ib = c.current_a(source)
     try:
-        sizing = size_circuit(ib, c.length_m, c.phases, c.material, c.power.cos_phi, max_drop_pct=c.max_drop_pct)
+        sizing = size_circuit(ib, c.length_m, c.phases, c.material, c.power.cos_phi,
+                              conditions=conditions_of(c, defaults), max_drop_pct=c.max_drop_pct)
         return Row(c, ib, sizing)
     except ValueError as e:                  # e.g. current above the largest breaker
         return Row(c, ib, None, str(e))
 
 
-def analyze(source, circuits, target_cos=0.95, step_kvar=5.0):
+def analyze(source, circuits, target_cos=0.95, step_kvar=5.0, defaults=None):
+    """defaults = the installation-wide Conditions (ambient temperature, default method and insulation)."""
     validate(source, circuits)
-    rows = [size_row(c, source) for c in circuits]
+    defaults = defaults or Conditions()
+    rows = [size_row(c, source, defaults) for c in circuits]
     totals = {board: total_power(circuits, board) for board in dict.fromkeys(c.board for c in circuits)}
     totals["ALL"] = total_power(circuits)
     comp = compensate(totals["ALL"], target_cos, source, step_kvar)

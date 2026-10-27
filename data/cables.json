@@ -1,10 +1,141 @@
 {
-  "_STATUS": "PLACEHOLDER VALUES - approximate, for prototyping only. Replace iz_cu_a with the verified NF C 15-100 / IEC 60364-5-52 table for the chosen installation method (and PVC/XLPE).",
-  "_assumption": "iz_cu_a = copper, 3 loaded conductors, installation method C, PVC insulation, 30 C ambient, no grouping",
-  "sections_mm2": [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240],
-  "iz_cu_a":      [17.5, 24, 32, 41, 57, 76, 101, 125, 151, 192, 232, 269, 309, 353, 415],
-  "al_factor": 0.78,
-  "rho_ohm_mm2_per_m": {"cu": 0.0225, "al": 0.036},
-  "lambda_ohm_per_m": 0.00008,
-  "breakers_a": [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630]
+ "_STATUS": "PLACEHOLDER VALUES - approximate, for prototyping only. Replace with the verified NF C 15-100 / IEC 60364-5-52 tables from the data team (sheets of donnees_projet_template.xlsx).",
+ "_HOW_IT_WORKS": "Capacity Iz = base value x k_temperature x k_grouping. The base value comes from 'iz_tables' (verified rows, same layout as the Excel sheet 'Intensités admissibles'); when a combination is missing there it is DERIVED from 'iz_base' with the rough multipliers of 'iz_derived_factors' and flagged provisional.",
+ "sections_mm2": [
+  1.5,
+  2.5,
+  4,
+  6,
+  10,
+  16,
+  25,
+  35,
+  50,
+  70,
+  95,
+  120,
+  150,
+  185,
+  240
+ ],
+ "breakers_a": [
+  6,
+  10,
+  16,
+  20,
+  25,
+  32,
+  40,
+  50,
+  63,
+  80,
+  100,
+  125,
+  160,
+  200,
+  250,
+  315,
+  400,
+  500,
+  630
+ ],
+ "methods": [
+  "B",
+  "C",
+  "E",
+  "F"
+ ],
+ "iz_base": {
+  "insulation": "PVC",
+  "method": "C",
+  "loaded_conductors": 3,
+  "material": "cu",
+  "values": [
+   17.5,
+   24,
+   32,
+   41,
+   57,
+   76,
+   101,
+   125,
+   151,
+   192,
+   232,
+   269,
+   309,
+   353,
+   415
+  ]
+ },
+ "iz_derived_factors": {
+  "method": {
+   "B": 0.88,
+   "C": 1.0,
+   "E": 1.1,
+   "F": 1.15
+  },
+  "insulation": {
+   "PVC": 1.0,
+   "PR": 1.25
+  },
+  "loaded_conductors": {
+   "2": 1.11,
+   "3": 1.0
+  },
+  "material": {
+   "cu": 1.0,
+   "al": 0.78
+  }
+ },
+ "iz_tables": [],
+ "k_temperature": {
+  "PVC": {
+   "10": 1.22,
+   "15": 1.17,
+   "20": 1.12,
+   "25": 1.06,
+   "30": 1.0,
+   "35": 0.94,
+   "40": 0.87,
+   "45": 0.79,
+   "50": 0.71,
+   "55": 0.61,
+   "60": 0.5
+  },
+  "PR": {
+   "10": 1.15,
+   "15": 1.12,
+   "20": 1.08,
+   "25": 1.04,
+   "30": 1.0,
+   "35": 0.96,
+   "40": 0.91,
+   "45": 0.87,
+   "50": 0.82,
+   "55": 0.76,
+   "60": 0.71
+  }
+ },
+ "k_grouping": {
+  "default": {
+   "1": 1.0,
+   "2": 0.8,
+   "3": 0.7,
+   "4": 0.65,
+   "5": 0.6,
+   "6": 0.57,
+   "7": 0.54,
+   "8": 0.52,
+   "9": 0.5,
+   "12": 0.45,
+   "16": 0.41,
+   "20": 0.38
+  }
+ },
+ "rho_ohm_mm2_per_m": {
+  "cu": 0.0225,
+  "al": 0.036
+ },
+ "lambda_ohm_per_m": 8e-05
 }

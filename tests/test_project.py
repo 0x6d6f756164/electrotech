@@ -3,7 +3,7 @@ import tempfile
 from pytest import approx, raises
 from app.fields import FIELDS
 from app.project import Project
-from engine.installation import PRESETS_DIR, Circuit, load_preset
+from engine.installation import PRESETS_DIR, Circuit, Conditions, load_preset
 from engine.loads import power_from_s
 
 PRESET = PRESETS_DIR / "data_center.json"
@@ -74,3 +74,25 @@ def test_optional_columns_can_be_emptied():
     c = loaded_project().circuits[0]
     field("Section installée (mm²)").set(c, "")
     assert c.installed_section_mm2 is None
+
+
+def test_conditions_and_per_circuit_overrides_survive_save_and_load():
+    p = loaded_project()
+    p.defaults = Conditions(method="E", insulation="PR", ambient_c=40.0)
+    p.circuits[0].method, p.circuits[0].insulation, p.circuits[0].grouped = "B", "PVC", 6
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "c.json")
+        p.save(path)
+        q = Project()
+        q.load(path)
+    assert q.defaults == p.defaults
+    assert (q.circuits[0].method, q.circuits[0].insulation, q.circuits[0].grouped) == ("B", "PVC", 6)
+    assert q.circuits[1].method is None and q.circuits[1].grouped == 1
+
+
+def test_per_circuit_conditions_change_that_circuits_section_only():
+    p = loaded_project()
+    base = [r.sizing.section_mm2 for r in p.calculate().rows]
+    p.circuits[6].grouped = 9                                                   # PDU 1.1 shares its route with 8 other circuits
+    changed = [r.sizing.section_mm2 for r in p.calculate().rows]
+    assert changed[6] > base[6] and changed[:6] == base[:6] and changed[7:] == base[7:]

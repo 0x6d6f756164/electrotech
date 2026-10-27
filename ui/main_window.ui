@@ -65,6 +65,20 @@
              <property name="value"><double>5.0</double></property>
             </widget>
            </item>
+           <item row="2" column="0"><widget class="QLabel" name="labelAmbient"><property name="text"><string>Température ambiante</string></property></widget></item>
+           <item row="2" column="1">
+            <widget class="QDoubleSpinBox" name="ambientSpin">
+             <property name="suffix"><string> °C</string></property>
+             <property name="decimals"><number>1</number></property>
+             <property name="minimum"><double>10.0</double></property>
+             <property name="maximum"><double>60.0</double></property>
+             <property name="value"><double>30.0</double></property>
+            </widget>
+           </item>
+           <item row="2" column="2"><widget class="QLabel" name="labelMethod"><property name="text"><string>Mode de pose par défaut</string></property></widget></item>
+           <item row="2" column="3"><widget class="QComboBox" name="methodCombo"/></item>
+           <item row="2" column="4"><widget class="QLabel" name="labelInsulation"><property name="text"><string>Isolant par défaut</string></property></widget></item>
+           <item row="2" column="5"><widget class="QComboBox" name="insulationCombo"/></item>
           </layout>
          </widget>
         </item>

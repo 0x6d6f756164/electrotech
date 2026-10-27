@@ -8,7 +8,6 @@ from pathlib import Path
 from app.balance_summary import summary
 from app.load_types import LOAD_TYPES, make_circuit
 from engine.balancing import apply_balance, balance_phases
-from engine.cables import TABLES_ARE_PLACEHOLDERS
 from engine.installation import PRESETS_DIR
 
 DEFAULT_FILE = PRESETS_DIR / "data_center.json"
@@ -35,7 +34,7 @@ class Controller:
         except (OSError, KeyError, ValueError) as e:            # missing file, missing JSON key, bad JSON/values
             self.view.show_error(f"Impossible de lire {path}\n{e}")
             return
-        self.view.show_settings(self.project.source, self.project.target_cos, self.project.step_kvar)
+        self.view.show_settings(self.project.source, self.project.target_cos, self.project.step_kvar, self.project.defaults)
         self.view.refresh_circuits()
         self.view.show_status(f"{len(self.project.circuits)} circuits chargés depuis {Path(path).name}")
 
@@ -98,8 +97,10 @@ class Controller:
 
     # ---- calculation
     def sync_settings(self):
-        """Copy what is typed in the source form (type, voltage, frequency, target cos phi, bank step) into the project."""
-        self.project.source, self.project.target_cos, self.project.step_kvar = self.view.read_settings()
+        """Copy what is typed in the source form (type, voltage, frequency, target cos phi, bank step,
+        ambient temperature, default installation method and insulation) into the project."""
+        p = self.project
+        p.source, p.target_cos, p.step_kvar, p.defaults = self.view.read_settings()
 
     def calculate(self):
         self.sync_settings()
@@ -111,6 +112,6 @@ class Controller:
         self.view.show_results(self.project)
         failures = sum(1 for row in result.rows if row.sizing is None or not row.sizing.ok)
         message = "Calcul terminé" + (f" : {failures} circuit(s) non conforme(s)" if failures else "")
-        if TABLES_ARE_PLACEHOLDERS:
+        if any(row.sizing and row.sizing.provisional for row in result.rows):
             message += "  |  ATTENTION : tables de câbles PROVISOIRES (data/cables.json)"
         self.view.show_status(message)

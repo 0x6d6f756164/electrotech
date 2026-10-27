@@ -6,6 +6,7 @@ means adding ONE line here. No Qt in this file, so it is tested directly.
 from dataclasses import dataclass
 from typing import Callable
 
+from engine.cables import INSULATIONS, METHODS
 from engine.installation import Circuit
 from engine.loads import power_from_s
 
@@ -28,6 +29,17 @@ def non_negative(value):
     if value < 0:
         raise ValueError("ne peut pas être négatif")
     return value
+
+
+def whole_number(text):
+    n = number(text)
+    if n != int(n) or n < 1:
+        raise ValueError("doit être un entier supérieur ou égal à 1")
+    return int(n)
+
+
+def optional_choice(text, options):
+    return None if not text.strip() else choice(text, options)
 
 
 def optional_number(text):
@@ -81,6 +93,9 @@ FIELDS = [
     Field("Matériau", lambda c: c.material.capitalize(), lambda c, t: setattr(c, "material", choice(t, ["Cu", "Al"]).lower())),
     Field("Chute max (%)", lambda c: f"{c.max_drop_pct:g}", lambda c, t: setattr(c, "max_drop_pct", positive(number(t)))),
     Field("Heures/mois", lambda c: f"{c.hours_per_month:g}", lambda c, t: setattr(c, "hours_per_month", non_negative(number(t)))),
+    Field("Mode de pose", lambda c: c.method or "", lambda c, t: setattr(c, "method", optional_choice(t, METHODS))),
+    Field("Isolant", lambda c: c.insulation or "", lambda c, t: setattr(c, "insulation", optional_choice(t, INSULATIONS))),
+    Field("Groupés", lambda c: str(c.grouped), lambda c, t: setattr(c, "grouped", whole_number(t))),
     Field("Section installée (mm²)", lambda c: blank_if_none(c.installed_section_mm2), set_section),
     Field("Calibre installé (A)", lambda c: blank_if_none(c.installed_breaker_a), set_breaker),
     Field("Remarque", lambda c: c.note, lambda c, t: setattr(c, "note", t.strip())),

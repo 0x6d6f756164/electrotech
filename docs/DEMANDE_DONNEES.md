@@ -25,3 +25,8 @@ Cellule inconnue : laissez vide, ne mettez pas 0.
 ## Ce que le programmeur fait avec ça
 Feuilles **Source** et **Circuits** : le programme les ouvre déjà directement (bouton « Ouvrir un fichier », format .xlsx).
 Les autres feuilles : je les branche dès qu'elles sont remplies. Si vous changez un titre de colonne, prévenez-moi.
+
+## Nouvelles colonnes de la feuille Circuits (facultatives)
+« Mode de pose », « Isolant », « Groupés » (nombre de circuits qui partagent le même cheminement). Vide = valeur par défaut de l'installation
+(température ambiante, mode de pose et isolant par défaut sont réglés dans l'écran principal). Le programme applique déjà les facteurs de
+correction de température et de groupement ; il lui manque seulement les **vraies valeurs** (feuilles Intensités admissibles, Facteur température, Facteur groupement).

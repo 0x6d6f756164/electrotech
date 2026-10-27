@@ -7,7 +7,7 @@
 
 ## Architecture (MVC)
 
-    MODEL       engine/   physics, pure Python: loads, cables, totals, compensation, balancing, analysis
+    MODEL       engine/   physics, pure Python: loads, cables (capacity with installation conditions), totals, compensation, balancing, analysis
                 app/project.py   the state: source, circuits, target cos phi, last result
                 app/fields.py    one line per table column: header + how to show / parse it
                 app/balance_summary.py  text of the 'balance the phases?' confirmation

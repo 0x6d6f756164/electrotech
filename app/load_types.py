@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import Callable, Optional
 
-from app.fields import choice, non_negative, number, positive
+from app.fields import choice, non_negative, number, positive, whole_number
 from engine.installation import Circuit
 from engine.loads import lamp, misc, motor, power_from_p, socket
 
@@ -49,13 +49,6 @@ def read(values, key, parse=number):
 
 def pos_number(text):
     return positive(number(text))
-
-
-def whole_number(text):
-    n = number(text)
-    if n != int(n) or n < 1:
-        raise ValueError("doit être un entier supérieur ou égal à 1")
-    return int(n)
 
 
 def cos_value(text):

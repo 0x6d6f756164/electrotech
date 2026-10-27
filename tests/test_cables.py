@@ -1,5 +1,7 @@
 from pytest import approx, raises
-from engine.cables import breaker_for, capacity_a, size_circuit, voltage_drop
+from engine import cables
+from engine.cables import base_capacity, breaker_for, capacity, capacity_a, k_grouping, k_temperature, size_circuit, voltage_drop
+from engine.installation import Conditions
 
 
 def test_breaker_is_next_standard_rating():
@@ -37,3 +39,58 @@ def test_impossible_voltage_drop_is_reported_not_hidden():
 def test_current_above_largest_breaker_gives_a_clear_error():
     with raises(ValueError):
         breaker_for(10_000)
+
+
+# ---- installation conditions
+def test_temperature_factor_is_interpolated_and_out_of_range_is_refused():
+    assert k_temperature("PVC", 30) == approx(1.0) and k_temperature("PVC", 40) == approx(0.87)
+    assert k_temperature("PVC", 32.5) == approx((1.0 + 0.94) / 2)
+    assert k_temperature("PR", 45) > k_temperature("PVC", 45)                # XLPE tolerates heat better
+    with raises(ValueError):
+        k_temperature("PVC", 70)
+
+
+def test_grouping_factor_takes_the_safe_side_between_table_rows():
+    assert k_grouping(1, "C") == 1.0 and k_grouping(2, "C") == approx(0.80)
+    assert k_grouping(10, "C") == k_grouping(12, "C") and k_grouping(10, "C") < k_grouping(9, "C")      # 10 is not a table row: next row up
+    assert k_grouping(99, "C") == k_grouping(20, "C")
+
+
+def test_capacity_is_base_times_both_factors():
+    c = capacity(10, "cu", Conditions(ambient_c=40, grouped=4), loaded=3)
+    base, _ = base_capacity(10, "cu", "C", "PVC", 3)
+    assert c.iz_a == approx(base * 0.87 * 0.65) and c.k_temperature == approx(0.87) and c.k_grouping == approx(0.65)
+
+
+def test_method_insulation_and_loaded_conductors_change_the_capacity():
+    c = lambda **kw: capacity_a(16, "cu", Conditions(**kw))
+    assert c(method="B") < c(method="C") < c(method="E")
+    assert c(insulation="PR") > c(insulation="PVC")
+    assert capacity_a(16, "cu", Conditions(), loaded=2) > capacity_a(16, "cu", Conditions(), loaded=3)
+    with raises(ValueError):
+        capacity(16, "cu", Conditions(method="Z"))
+
+
+def test_derating_forces_a_bigger_section_and_is_reported():
+    easy = size_circuit(36.96, 20, 1)
+    hard = size_circuit(36.96, 20, 1, conditions=Conditions(ambient_c=45, grouped=6))
+    assert hard.section_mm2 > easy.section_mm2 and hard.limited_by == "current capacity"
+    assert hard.k_temperature == approx(0.79) and hard.k_grouping == approx(0.57)
+    assert hard.iz_a >= hard.breaker_a                                          # the corrected capacity covers the breaker
+
+
+def test_a_verified_table_row_overrides_the_derived_value():
+    rows = cables.TABLES["iz_tables"]
+    row = dict(insulation="PVC", method="C", material="cu", loaded_conductors=3, values=[100.0] * len(cables.SECTIONS))
+    rows.append(row)
+    try:
+        value, derived = base_capacity(10, "cu", "C", "PVC", 3)
+        assert value == 100.0 and derived is False
+        assert base_capacity(10, "cu", "B", "PVC", 3)[1] is True                # other combinations are still estimated
+    finally:
+        rows.remove(row)
+    assert base_capacity(10, "cu", "C", "PVC", 3)[1] is True
+
+
+def test_results_are_flagged_provisional_while_the_tables_are_placeholders():
+    assert size_circuit(20, 10, 3).provisional is True

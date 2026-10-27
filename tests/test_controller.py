@@ -2,14 +2,14 @@ import os
 import tempfile
 from app.controller import Controller
 from app.project import Project
-from engine.installation import Source
+from engine.installation import Conditions, Source
 
 
 class FakeView:
     """Stands in for the real window: records what the controller asks it to do. No Qt needed."""
     def __init__(self):
         self.errors, self.status, self.results, self.confirmations = [], [], [], []
-        self.settings = (Source(), 0.95, 5.0)
+        self.settings = (Source(), 0.95, 5.0, Conditions())
         self.open_path = self.save_path = ""
         self.refreshes = 0
         self.shown_settings = None
@@ -18,7 +18,7 @@ class FakeView:
 
     def set_circuits(self, circuits): self.circuits = circuits
     def refresh_circuits(self): self.refreshes += 1
-    def show_settings(self, source, target_cos, step_kvar): self.shown_settings = (source, target_cos, step_kvar)
+    def show_settings(self, source, target_cos, step_kvar, defaults): self.shown_settings = (source, target_cos, step_kvar, defaults)
     def read_settings(self): return self.settings
     def show_results(self, project): self.results.append(project.result)
     def show_error(self, message): self.errors.append(message)
@@ -44,7 +44,7 @@ def test_start_loads_the_default_installation_into_the_view():
 
 def test_calculate_reads_the_form_and_shows_results():
     controller, view = started()
-    view.settings = (Source(phases=3), 0.98, 10.0)               # the user changed the target in the form
+    view.settings = (Source(phases=3), 0.98, 10.0, Conditions())               # the user changed the target in the form
     controller.calculate()
     assert controller.project.target_cos == 0.98 and controller.project.step_kvar == 10.0
     assert len(view.results) == 1 and view.results[0].compensation.after.cos_phi >= 0.98
@@ -53,7 +53,7 @@ def test_calculate_reads_the_form_and_shows_results():
 
 def test_invalid_installation_shows_an_error_instead_of_results():
     controller, view = started()
-    view.settings = (Source(phases=1), 0.95, 5.0)                # single-phase source but three-phase circuits
+    view.settings = (Source(phases=1), 0.95, 5.0, Conditions())                # single-phase source but three-phase circuits
     controller.calculate()
     assert view.results == []
     assert "single-phase source" in view.errors[-1]
@@ -137,6 +137,17 @@ def test_balancing_applies_then_recalculates_with_a_lower_neutral():
 
 def test_balancing_a_single_phase_source_just_explains():
     controller, view = started()
-    view.settings = (Source(phases=1), 0.95, 5.0)
+    view.settings = (Source(phases=1), 0.95, 5.0, Conditions())
     controller.balance_phases()
     assert view.confirmations == [] and "triphasée" in view.status[-1]
+
+
+def test_the_form_conditions_reach_the_calculation_and_a_hot_installation_needs_bigger_cables():
+    controller, view = started()
+    controller.calculate()
+    cool = [r.sizing.section_mm2 for r in view.results[-1].rows]
+    view.settings = (Source(), 0.95, 5.0, Conditions(ambient_c=50.0))
+    controller.calculate()
+    hot = [r.sizing.section_mm2 for r in view.results[-1].rows]
+    assert controller.project.defaults.ambient_c == 50.0
+    assert all(h >= c for h, c in zip(hot, cool)) and hot != cool

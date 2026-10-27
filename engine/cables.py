@@ -1,20 +1,25 @@
-"""Cable sizing: protection rating, current capacity, voltage drop.
+"""Cable sizing: protection rating, corrected current capacity, voltage drop.
 
 Method (NF C 15-100 / UTE C 15-105):
-    Ib (load current) <= In (breaker) <= Iz (cable capacity, after correction factor k)
+    Ib (load current) <= In (breaker) <= Iz (cable capacity)
+    Iz = base capacity (insulation, installation method, material, loaded conductors) x k_temperature x k_grouping
 and the voltage drop must stay under the limit (3 % lighting, 5 % other uses).
-Numbers live in data/cables.json (currently PLACEHOLDERS, see the file).
+Numbers live in data/cables.json (currently PLACEHOLDERS, see the file); verified tables replace them without any code change.
 """
 import json
 from dataclasses import dataclass
 from math import acos, sin
 from pathlib import Path
 
+from engine.installation import Conditions
+
 TABLES = json.loads((Path(__file__).parent.parent / "data" / "cables.json").read_text(encoding="utf-8"))
 SECTIONS = TABLES["sections_mm2"]
-IZ_CU = dict(zip(SECTIONS, TABLES["iz_cu_a"]))   # {section: capacity}, copper
 BREAKERS = TABLES["breakers_a"]
-TABLES_ARE_PLACEHOLDERS = TABLES.get("_STATUS", "").startswith("PLACEHOLDER")   # shown as a warning in the GUI
+METHODS = TABLES["methods"]
+INSULATIONS = list(TABLES["k_temperature"])
+IZ_BASE = dict(zip(SECTIONS, TABLES["iz_base"]["values"]))
+TABLES_ARE_PLACEHOLDERS = TABLES.get("_STATUS", "").startswith("PLACEHOLDER")      # shown as a warning in the GUI
 
 
 def breaker_for(ib):
@@ -25,11 +30,61 @@ def breaker_for(ib):
     return rating
 
 
-def capacity_a(section, material="cu"):
-    """Current a cable can carry. Aluminium carries less than copper (al_factor)."""
-    return IZ_CU[section] * (TABLES["al_factor"] if material == "al" else 1)
+# ---------------------------------------------------------------- current capacity
+def base_capacity(section, material, method, insulation, loaded):
+    """Capacity in free conditions (30 C, no grouping). Returns (amperes, derived).
+
+    derived=True means no verified table covers this combination: the value is estimated from the one reference
+    table with rough multipliers, so it is only good enough for prototyping.
+    """
+    for row in TABLES["iz_tables"]:
+        if (row["insulation"], row["method"], row["material"], row["loaded_conductors"]) == (insulation, method, material, loaded):
+            return row["values"][SECTIONS.index(section)], False
+    f = TABLES["iz_derived_factors"]
+    return IZ_BASE[section] * f["method"][method] * f["insulation"][insulation] * f["loaded_conductors"][str(loaded)] * f["material"][material], True
 
 
+def k_temperature(insulation, ambient_c):
+    """Correction factor for the ambient temperature (linear interpolation between the table rows)."""
+    table = sorted((float(t), k) for t, k in TABLES["k_temperature"][insulation].items())
+    (low, _), (high, _) = table[0], table[-1]
+    if not low <= ambient_c <= high:
+        raise ValueError(f"Température ambiante hors du tableau ({low:g} à {high:g} °C)")
+    for (t0, k0), (t1, k1) in zip(table, table[1:]):
+        if t0 <= ambient_c <= t1:
+            return k0 + (k1 - k0) * (ambient_c - t0) / (t1 - t0)
+
+
+def k_grouping(grouped, method):
+    """Correction factor when `grouped` circuits share the same route. A count between two table rows takes the
+    next row up (the smaller factor = the safe side); more than the last row takes the last one."""
+    table = TABLES["k_grouping"].get(method, TABLES["k_grouping"]["default"])
+    rows = sorted((int(n), k) for n, k in table.items())
+    return next((k for n, k in rows if n >= grouped), rows[-1][1])
+
+
+@dataclass(frozen=True)
+class Capacity:
+    iz_a: float               # corrected capacity (what is compared with the breaker)
+    k_temperature: float
+    k_grouping: float
+    derived: bool             # True = base value estimated (no verified table)
+
+
+def capacity(section, material="cu", conditions=Conditions(), loaded=3):
+    if conditions.method not in METHODS or conditions.insulation not in INSULATIONS:
+        raise ValueError(f"Mode de pose ({conditions.method}) ou isolant ({conditions.insulation}) inconnu")
+    base, derived = base_capacity(section, material, conditions.method, conditions.insulation, loaded)
+    kt, kg = k_temperature(conditions.insulation, conditions.ambient_c), k_grouping(conditions.grouped, conditions.method)
+    return Capacity(base * kt * kg, kt, kg, derived)
+
+
+def capacity_a(section, material="cu", conditions=Conditions(), loaded=3):
+    """Corrected current capacity in amperes. Aluminium carries less than copper."""
+    return capacity(section, material, conditions, loaded).iz_a
+
+
+# ---------------------------------------------------------------- voltage drop
 def voltage_drop(ib, length_m, section, material, cos_phi, phases, u0=230):
     """Voltage drop in volts and in % of the phase-neutral voltage u0.
 
@@ -43,6 +98,7 @@ def voltage_drop(ib, length_m, section, material, cos_phi, phases, u0=230):
     return du, 100 * du / u0
 
 
+# ---------------------------------------------------------------- sizing
 @dataclass(frozen=True)
 class Sizing:
     ib: float             # load current (A)
@@ -52,18 +108,23 @@ class Sizing:
     drop_pct: float
     ok: bool              # voltage drop within the limit?
     limited_by: str       # which rule decided the section: "current capacity" or "voltage drop"
+    iz_a: float = 0.0             # corrected capacity of the chosen cable
+    k_temperature: float = 1.0
+    k_grouping: float = 1.0
+    provisional: bool = True      # True while the tables behind this result are not the verified ones
 
 
-def size_circuit(ib, length_m, phases, material="cu", cos_phi=0.9,
-                 k=1.0, max_drop_pct=5.0, min_section=1.5):
+def size_circuit(ib, length_m, phases, material="cu", cos_phi=0.9, conditions=None, max_drop_pct=5.0, min_section=1.5):
     """Pick breaker + smallest cable that satisfies BOTH current capacity and voltage drop.
 
-    k = global correction factor (temperature, grouping...). Use 1.0 until the real factors are added.
+    A single-phase circuit has 2 loaded conductors, a three-phase one has 3.
     """
+    conditions = conditions or Conditions()
+    loaded = 3 if phases == 3 else 2
     in_a = breaker_for(ib)
 
-    # Rule 1: capacity. Keep only sections that can carry the breaker rating (Iz * k >= In).
-    candidates = [s for s in SECTIONS if s >= min_section and capacity_a(s, material) * k >= in_a]
+    # Rule 1: capacity. Keep only sections whose CORRECTED capacity covers the breaker rating (Iz >= In).
+    candidates = [s for s in SECTIONS if s >= min_section and capacity(s, material, conditions, loaded).iz_a >= in_a]
     if not candidates:
         raise ValueError("No standard section is enough: use parallel cables")
 
@@ -74,5 +135,7 @@ def size_circuit(ib, length_m, phases, material="cu", cos_phi=0.9,
     section = next((s for s in candidates if pct(s) <= max_drop_pct), candidates[-1])
 
     du, du_pct = voltage_drop(ib, length_m, section, material, cos_phi, phases)
+    cap = capacity(section, material, conditions, loaded)
     return Sizing(ib, in_a, section, du, du_pct, du_pct <= max_drop_pct,
-                  "current capacity" if section == candidates[0] else "voltage drop")
+                  "current capacity" if section == candidates[0] else "voltage drop",
+                  cap.iz_a, cap.k_temperature, cap.k_grouping, TABLES_ARE_PLACEHOLDERS or cap.derived)

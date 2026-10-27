@@ -13,7 +13,8 @@ from PyQt6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QTableWidgetI
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
-from engine.installation import PRESETS_DIR, Source
+from engine.cables import INSULATIONS, METHODS
+from engine.installation import PRESETS_DIR, Conditions, Source
 from ui.add_load_dialog import AddLoadDialog
 from ui.charts import CHART_NAMES, draw_chart
 from ui.circuit_table_model import CircuitTableModel
@@ -44,6 +45,9 @@ class MainWindow(QMainWindow):
         self.chartCombo.currentIndexChanged.connect(self.redraw_chart)
         self.last_project = None
 
+        self.methodCombo.addItems(METHODS)                    # installation conditions of the whole installation
+        self.insulationCombo.addItems(INSULATIONS)
+
     def set_controller(self, controller):
         """Connect signals (button clicks) to the controller's methods."""
         self.controller = controller
@@ -68,17 +72,22 @@ class MainWindow(QMainWindow):
         self.circuitsTable.resizeColumnsToContents()
 
     # ---- the source form
-    def show_settings(self, source, target_cos, step_kvar):
+    def show_settings(self, source, target_cos, step_kvar, defaults):
         self.sourceTypeCombo.setCurrentIndex(0 if source.phases == 3 else 1)
         self.vPhaseSpin.setValue(source.v_phase)
         self.freqSpin.setValue(source.freq_hz)
         self.targetCosSpin.setValue(target_cos)
         self.stepSpin.setValue(step_kvar)
+        self.ambientSpin.setValue(defaults.ambient_c)
+        self.methodCombo.setCurrentText(defaults.method)
+        self.insulationCombo.setCurrentText(defaults.insulation)
 
     def read_settings(self):
         source = Source(phases=3 if self.sourceTypeCombo.currentIndex() == 0 else 1,
                         v_phase=self.vPhaseSpin.value(), freq_hz=self.freqSpin.value())
-        return source, self.targetCosSpin.value(), self.stepSpin.value()
+        defaults = Conditions(method=self.methodCombo.currentText(), insulation=self.insulationCombo.currentText(),
+                              ambient_c=self.ambientSpin.value())
+        return source, self.targetCosSpin.value(), self.stepSpin.value(), defaults
 
     # ---- dialogs and messages
     def ask_open_path(self):
@@ -145,16 +154,18 @@ class MainWindow(QMainWindow):
             c, s = row.circuit, row.sizing
             installed = "" if c.installed_section_mm2 is None else f"{c.installed_section_mm2:g}"
             if s is None:
-                rows.append([c.name, f"{c.power.s_kva:.1f}", f"{row.ib:.1f}", "", "", installed, "", "", row.error, ""])
+                rows.append([c.name, f"{c.power.s_kva:.1f}", f"{row.ib:.1f}", "", "", installed, "", "", row.error, "", "", "", ""])
                 red.append(r)
                 continue
             rows.append([c.name, f"{c.power.s_kva:.1f}", f"{s.ib:.1f}", s.breaker_a, f"{s.section_mm2:g}", installed,
                          f"{s.drop_pct:.2f}", f"{c.max_drop_pct:g}",
-                         "OK" if s.ok else "Chute de tension trop élevée", DECIDED_BY[s.limited_by]])
+                         "OK" if s.ok else "Chute de tension trop élevée", DECIDED_BY[s.limited_by],
+                         f"{s.iz_a:.0f}", f"{s.k_temperature:.2f}", f"{s.k_grouping:.2f}", "provisoires" if s.provisional else "vérifiées"])
             if not s.ok:
                 red.append(r)
         self.fill(self.cablesTable, ["Circuit", "S (kVA)", "Ib (A)", "Calibre (A)", "Section (mm²)", "Installée (mm²)",
-                                     "Chute (%)", "Limite (%)", "Conformité", "Section imposée par"], rows, red)
+                                     "Chute (%)", "Limite (%)", "Conformité", "Section imposée par",
+                                     "Iz corrigé (A)", "k température", "k groupement", "Tables"], rows, red)
 
     def show_power(self, project):
         comp, a = project.result.compensation, project.result.compensation.after
