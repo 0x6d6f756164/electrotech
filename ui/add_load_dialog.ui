@@ -60,16 +60,22 @@
    <item row="9" column="0"><widget class="QLabel" name="labelHours"><property name="text"><string>Heures de fonctionnement par mois</string></property></widget></item>
    <item row="9" column="1"><widget class="QLineEdit" name="hoursEdit"><property name="text"><string>0</string></property></widget></item>
 
-   <item row="10" column="0" colspan="2">
+   <item row="10" column="0"><widget class="QLabel" name="labelProfile"><property name="text"><string>Profil horaire</string></property></widget></item>
+   <item row="10" column="1"><widget class="QComboBox" name="profileCombo"/></item>
+
+   <item row="11" column="0"><widget class="QLabel" name="labelLoadFactor"><property name="text"><string>Facteur de charge (0 à 1)</string></property></widget></item>
+   <item row="11" column="1"><widget class="QLineEdit" name="loadFactorEdit"><property name="text"><string>1</string></property></widget></item>
+
+   <item row="12" column="0" colspan="2">
     <widget class="QLabel" name="hintLabel"><property name="wordWrap"><bool>true</bool></property></widget>
    </item>
-   <item row="11" column="0" colspan="2">
+   <item row="13" column="0" colspan="2">
     <widget class="QLabel" name="errorLabel">
      <property name="wordWrap"><bool>true</bool></property>
      <property name="styleSheet"><string notr="true">color: #b00020; font-weight: bold;</string></property>
     </widget>
    </item>
-   <item row="12" column="0" colspan="2">
+   <item row="14" column="0" colspan="2">
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="standardButtons"><set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set></property>
     </widget>

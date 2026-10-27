@@ -34,7 +34,8 @@ def test_every_chart_draws_without_error_and_has_the_expected_number_of_bars():
     assert counts == {"Sections des câbles": 56,            # 28 circuits x (computed, installed)
                       "Chutes de tension": 28,
                       "Puissances par tableau": 15,         # (3 boards + total + total after) x (P, Q, S)
-                      "Courants par phase": 8}              # (L1, L2, L3, N) x (before, after)
+                      "Courants par phase": 8,              # (L1, L2, L3, N) x (before, after)
+                      "Facture MT par poste": 8}            # (fixed, energy, losses, reactive) x (before, after)
 
 
 def test_bar_sizes_are_the_calculated_numbers():
@@ -63,3 +64,11 @@ def test_sections_chart_without_installed_sections_has_one_series():
 def test_currents_chart_of_a_single_phase_source_shows_only_l1_and_neutral():
     p = calculated([Circuit("a", "B", 1, power_from_s(2, 0.9))], Source(phases=1))
     assert len(drawn("Courants par phase", p).patches) == 4
+
+
+def test_billing_chart_without_a_bill_explains_why_instead_of_crashing():
+    circuits = [Circuit("x", "B", 1, power_from_s(2, 0.9), hours_per_month=900, profile="jour")]             # impossible hours
+    p = calculated(circuits)
+    assert p.result.billing is None
+    ax = drawn("Facture MT par poste", p)
+    assert any("indisponible" in t.get_text() for t in ax.texts)

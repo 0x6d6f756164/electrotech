@@ -1,0 +1,6 @@
+{
+ "_STATUS": "PLACEHOLDER VALUES - null = estimated by the program (smallest standard size that covers the peak load; P0 = 2.5 W per kVA, Pcc = 12 W per kVA). Replace with the nameplate / manufacturer data (sheet 'Transformateur').",
+ "s_nominal_kva": null,
+ "p0_w": null,
+ "pcc_w": null
+}

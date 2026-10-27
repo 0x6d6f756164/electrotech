@@ -7,7 +7,7 @@
 
 ## Architecture (MVC)
 
-    MODEL       engine/   physics, pure Python: loads, cables (capacity with installation conditions), totals, compensation, balancing, analysis
+    MODEL       engine/   physics, pure Python: loads, cables (capacity with installation conditions), totals, compensation, balancing, billing, analysis
                 app/project.py   the state: source, circuits, target cos phi, last result
                 app/fields.py    one line per table column: header + how to show / parse it
                 app/balance_summary.py  text of the 'balance the phases?' confirmation
@@ -26,7 +26,7 @@
 
     The controller and the model never import Qt, so tests/test_controller.py runs it with a fake view.
 
-    data/     tables as JSON (cable capacities are PLACEHOLDERS, see the file)
+    data/     tables as JSON (cables.json, tariff.json, transformer.json: all PLACEHOLDERS, see the _STATUS line of each)
     presets/  installations as JSON (data_center.json = prototype from the company schema)
 
 ## Data from the team

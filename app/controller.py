@@ -112,6 +112,8 @@ class Controller:
         self.view.show_results(self.project)
         failures = sum(1 for row in result.rows if row.sizing is None or not row.sizing.ok)
         message = "Calcul terminé" + (f" : {failures} circuit(s) non conforme(s)" if failures else "")
+        if result.billing_error:
+            message += f"  |  Facture indisponible : {result.billing_error}"
         if any(row.sizing and row.sizing.provisional for row in result.rows):
             message += "  |  ATTENTION : tables de câbles PROVISOIRES (data/cables.json)"
         self.view.show_status(message)

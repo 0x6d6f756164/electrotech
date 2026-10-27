@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QFileDialog, QMainWindow, QMessageBox, QTableWidgetI
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
+from engine.billing import SEASONS
 from engine.cables import INSULATIONS, METHODS
 from engine.installation import PRESETS_DIR, Conditions, Source
 from ui.add_load_dialog import AddLoadDialog
@@ -44,6 +45,9 @@ class MainWindow(QMainWindow):
         self.chartCombo.addItems(CHART_NAMES)
         self.chartCombo.currentIndexChanged.connect(self.redraw_chart)
         self.last_project = None
+
+        self.seasonCombo.addItems([f"Mois d'{season}" for season in SEASONS])        # "Mois d'hiver", "Mois d'été"
+        self.seasonCombo.currentIndexChanged.connect(self.show_billing)
 
         self.methodCombo.addItems(METHODS)                    # installation conditions of the whole installation
         self.insulationCombo.addItems(INSULATIONS)
@@ -127,7 +131,44 @@ class MainWindow(QMainWindow):
         self.show_cables(project.result)
         self.show_power(project)
         self.show_currents(project)
+        self.show_billing()
         self.tabs.setCurrentWidget(self.tabCables)
+
+    def show_billing(self):
+        project = self.last_project
+        if project is None or project.result is None:
+            return
+        result = project.result
+        if result.billing is None:
+            self.fill(self.billingTable, ["Poste"], [])
+            self.billingLabel.setText(f"Facture indisponible : {result.billing_error}")
+            return
+        b = result.billing
+        season = SEASONS[self.seasonCombo.currentIndex()]
+        before, after = b.before[season], b.after[season]
+        dh = lambda x: f"{x:,.0f}".replace(",", " ")
+        rows = [[f"Prime fixe (puissance souscrite {before.subscribed_kw:g} kW)", "", dh(before.fixed_dh), "", dh(after.fixed_dh)]]
+        for slot in before.kwh_load:
+            rows.append([f"Énergie des charges, {slot}", f"{dh(before.kwh_load[slot])} kWh", dh(before.dh_load[slot]),
+                         f"{dh(after.kwh_load[slot])} kWh", dh(after.dh_load[slot])])
+        rows.append(["Pertes du transformateur (toutes tranches)", f"{dh(sum(before.kwh_loss.values()))} kWh", dh(before.losses_ht),
+                     f"{dh(sum(after.kwh_loss.values()))} kWh", dh(after.losses_ht)])
+        rows.append(["Énergie réactive facturée", f"{dh(before.excess_kvarh)} kvarh", dh(before.reactive_dh),
+                     f"{dh(after.excess_kvarh)} kvarh", dh(after.reactive_dh)])
+        rows.append(["TOTAL HT", "", dh(before.total_ht), "", dh(after.total_ht)])
+        rows.append([f"TVA", "", dh(before.vat), "", dh(after.vat)])
+        rows.append(["TOTAL TTC", "", dh(before.total_ttc), "", dh(after.total_ttc)])
+        self.fill(self.billingTable, ["Poste (DH)", "Avant : quantité", "Avant : montant", "Après : quantité", "Après : montant"], rows)
+        sn, p0, pcc = b.transformer
+        text = (f"Facture annuelle estimée : {dh(b.annual_ttc('before'))} DH TTC avant compensation, {dh(b.annual_ttc('after'))} DH après "
+                f"(économie : {dh(b.saving_year_ttc)} DH par an avec une batterie de {b.qc_kvar:.0f} kvar). "
+                f"cos φ facturé : {before.cos_phi:.3f} → {after.cos_phi:.3f}. "
+                f"Transformateur utilisé : {sn:g} kVA, pertes à vide {p0:.0f} W, en charge {pcc:.0f} W.")
+        if sum(before.kwh_load.values()) == 0:
+            text += " Aucune énergie : renseignez « Heures/mois » dans le tableau des circuits."
+        if b.provisional:
+            text += "  ATTENTION : tarif et transformateur PROVISOIRES (data/tariff.json, data/transformer.json)."
+        self.billingLabel.setText(text)
 
     def redraw_chart(self):
         if self.last_project is not None and self.last_project.result is not None:

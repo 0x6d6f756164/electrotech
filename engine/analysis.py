@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
+from engine.billing import BillingResult, compute_billing
 from engine.cables import Sizing, size_circuit
 from engine.compensation import Compensation, compensate
 from engine.installation import Circuit, Conditions, conditions_of, validate
@@ -23,6 +24,8 @@ class Analysis:
     compensation: Compensation
     currents_before: dict       # phasors {"L1", "L2", "L3", "N"}
     currents_after: dict
+    billing: Optional[BillingResult] = None
+    billing_error: str = ""     # why there is no bill (e.g. impossible running hours); the rest of the study still works
 
 
 def size_row(c, source, defaults):
@@ -35,7 +38,7 @@ def size_row(c, source, defaults):
         return Row(c, ib, None, str(e))
 
 
-def analyze(source, circuits, target_cos=0.95, step_kvar=5.0, defaults=None):
+def analyze(source, circuits, target_cos=0.95, step_kvar=5.0, defaults=None, tariff=None, transformer=None):
     """defaults = the installation-wide Conditions (ambient temperature, default method and insulation)."""
     validate(source, circuits)
     defaults = defaults or Conditions()
@@ -43,6 +46,11 @@ def analyze(source, circuits, target_cos=0.95, step_kvar=5.0, defaults=None):
     totals = {board: total_power(circuits, board) for board in dict.fromkeys(c.board for c in circuits)}
     totals["ALL"] = total_power(circuits)
     comp = compensate(totals["ALL"], target_cos, source, step_kvar)
-    return Analysis(rows, totals, comp,
-                    phase_currents(circuits, source),
-                    phase_currents(circuits, source, comp.qc_installed_kvar))
+    result = Analysis(rows, totals, comp,
+                      phase_currents(circuits, source),
+                      phase_currents(circuits, source, comp.qc_installed_kvar))
+    try:
+        result.billing = compute_billing(circuits, comp.qc_installed_kvar, tariff, transformer)
+    except ValueError as e:
+        result.billing_error = str(e)
+    return result

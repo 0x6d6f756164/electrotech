@@ -6,7 +6,9 @@
   "single-phase circuits are assigned to phases round-robin (not on the schema)",
   "s_kva = total power of the circuit as listed in the schema; no diversity factor applied",
   "PC circuits: the table column says 40A+N but the diagram shows 16A+N; 16 A used",
-  "declared_kva = the 'PUISSANCE NORMAL/SECOURS' written on the schema; it does NOT equal the sum of the listed circuits"
+  "declared_kva = the 'PUISSANCE NORMAL/SECOURS' written on the schema; it does NOT equal the sum of the listed circuits",
+  "billing: IT and cooling circuits run 24 h a day, 720 h/month; lighting 220 h/month in the 'jour' profile",
+  "load_factor 0.58 on the UPS circuits is chosen so the board total (~41 kVA) matches the 'declared' value of the schema; 0.6 on the cooling (ASSUMED); to be confirmed by the company"
  ],
  "source": {
   "phases": 3,
@@ -35,7 +37,10 @@
    "material": "cu",
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
-   "installed_breaker_a": 40
+   "installed_breaker_a": 40,
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.6
   },
   {
    "name": "CLIM N°2 SI",
@@ -47,7 +52,10 @@
    "material": "cu",
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
-   "installed_breaker_a": 40
+   "installed_breaker_a": 40,
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.6
   },
   {
    "name": "CLIM N°3 LT",
@@ -60,7 +68,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.6
   },
   {
    "name": "CLIM N°4 LT",
@@ -73,7 +84,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.6
   },
   {
    "name": "Eclairage 1",
@@ -86,7 +100,10 @@
    "max_drop_pct": 3.0,
    "installed_section_mm2": 1.5,
    "installed_breaker_a": 10,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 220,
+   "profile": "jour",
+   "load_factor": 0.6
   },
   {
    "name": "Eclairage 2",
@@ -99,7 +116,10 @@
    "max_drop_pct": 3.0,
    "installed_section_mm2": 1.5,
    "installed_breaker_a": 10,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 220,
+   "profile": "jour",
+   "load_factor": 0.6
   },
   {
    "name": "PDU 1.1",
@@ -112,7 +132,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 2.1",
@@ -125,7 +148,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 3.1",
@@ -138,7 +164,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 4.1",
@@ -151,7 +180,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 5.1",
@@ -164,7 +196,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 6.1",
@@ -177,7 +212,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 7.1",
@@ -190,7 +228,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 8.1",
@@ -203,7 +244,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PC1 (UPS1)",
@@ -216,7 +260,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PC2 (UPS1)",
@@ -229,7 +276,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PC3 (UPS1)",
@@ -242,7 +292,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 1.2",
@@ -255,7 +308,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 2.2",
@@ -268,7 +324,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 3.2",
@@ -281,7 +340,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 4.2",
@@ -294,7 +356,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 5.2",
@@ -307,7 +372,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 6.2",
@@ -320,7 +388,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 7.2",
@@ -333,7 +404,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PDU 8.2",
@@ -346,7 +420,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 10,
    "installed_breaker_a": 40,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PC1 (UPS2)",
@@ -359,7 +436,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L1"
+   "phase": "L1",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PC2 (UPS2)",
@@ -372,7 +452,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L2"
+   "phase": "L2",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   },
   {
    "name": "PC3 (UPS2)",
@@ -385,7 +468,10 @@
    "max_drop_pct": 5.0,
    "installed_section_mm2": 2.5,
    "installed_breaker_a": 16,
-   "phase": "L3"
+   "phase": "L3",
+   "hours_per_month": 720,
+   "profile": "24h",
+   "load_factor": 0.58
   }
  ]
 }

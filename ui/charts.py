@@ -76,11 +76,35 @@ def draw_currents(ax, project):
     ax.legend(fontsize=8)
 
 
+def draw_billing(ax, project):
+    billing = project.result.billing
+    if billing is None:
+        ax.text(0.5, 0.5, f"Facture indisponible :\n{project.result.billing_error}", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        ax.set_title("Facture MT")
+        return
+
+    def monthly(which, part):                                    # average month of the year, in DH excl. VAT
+        return sum(part(getattr(billing, which)[s]) for s in billing.before) / len(billing.before)
+    items = [("Prime fixe", lambda b: b.fixed_dh), ("Énergie des charges", lambda b: b.energy_ht),
+             ("Pertes transformateur", lambda b: b.losses_ht), ("Énergie réactive", lambda b: b.reactive_dh)]
+    width = 0.38
+    for k, (label, which) in enumerate((("Avant compensation", "before"), ("Après compensation", "after"))):
+        bars = ax.bar([i + (k - 0.5) * width for i in range(len(items))], [monthly(which, part) for _, part in items], width, label=label)
+        ax.bar_label(bars, fmt="%.0f", fontsize=BAR_LABEL_SIZE)
+    ax.set_xticks(range(len(items)))
+    ax.set_xticklabels([name for name, _ in items], fontsize=8)
+    ax.set_ylabel("DH par mois (HT, moyenne annuelle)")
+    ax.set_title("Facture MT par poste, avant et après compensation" + (" (tarif provisoire)" if billing.provisional else ""))
+    ax.legend(fontsize=8)
+
+
 CHARTS = {
     "Sections des câbles": draw_sections,
     "Chutes de tension": draw_voltage_drops,
     "Puissances par tableau": draw_powers,
     "Courants par phase": draw_currents,
+    "Facture MT par poste": draw_billing,
 }
 CHART_NAMES = list(CHARTS)
 

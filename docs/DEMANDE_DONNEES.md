@@ -30,3 +30,8 @@ Les autres feuilles : je les branche dès qu'elles sont remplies. Si vous change
 « Mode de pose », « Isolant », « Groupés » (nombre de circuits qui partagent le même cheminement). Vide = valeur par défaut de l'installation
 (température ambiante, mode de pose et isolant par défaut sont réglés dans l'écran principal). Le programme applique déjà les facteurs de
 correction de température et de groupement ; il lui manque seulement les **vraies valeurs** (feuilles Intensités admissibles, Facteur température, Facteur groupement).
+
+## Pour la facture : deux colonnes de plus dans la feuille Circuits
+« Profil horaire » (24h, jour, commerce, soir, nuit : à quelles heures de la journée le circuit fonctionne) et « Facteur de charge » (part de la puissance nominale réellement appelée, entre 0 et 1).
+« Heures/mois » doit être renseigné : sans lui, la facture ne contient que la prime fixe.
+Pour le tarif : la **règle de l'énergie réactive** (seuil de cos φ, prix par kvarh ou majoration en %) est la donnée la plus importante à confirmer ; le programme gère aujourd'hui « kvarh facturés au-dessus du seuil ».

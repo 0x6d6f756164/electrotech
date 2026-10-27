@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import Callable, Optional
 
-from app.fields import choice, non_negative, number, positive, whole_number
+from app.fields import choice, non_negative, number, positive, share, whole_number
+from engine.billing import PROFILE_NAMES
 from engine.installation import Circuit
 from engine.loads import lamp, misc, motor, power_from_p, socket
 
@@ -34,7 +35,7 @@ class LoadType:
 
 
 # ---------------------------------------------------------------- parsing helpers
-COMMON_LABELS = {"count": "Nombre d'unités", "length": "Longueur du câble (m)", "hours": "Heures de fonctionnement par mois",
+COMMON_LABELS = {"profile": "Profil horaire", "load_factor": "Facteur de charge", "count": "Nombre d'unités", "length": "Longueur du câble (m)", "hours": "Heures de fonctionnement par mois",
                  "max_drop": "Chute de tension max (%)", "phase": "Phase", "material": "Matériau"}
 LABELS = dict(COMMON_LABELS)        # completed below with every Param label
 
@@ -65,13 +66,6 @@ def efficiency(text):
     if not 0.3 <= eta <= 1:
         raise ValueError("doit être compris entre 30 % et 100 %")
     return eta
-
-
-def share(text):
-    k = number(text)
-    if not 0 < k <= 1:
-        raise ValueError("doit être compris entre 0 (exclu) et 1")
-    return k
 
 
 # ---------------------------------------------------------------- motors: stator winding vs network voltage
@@ -158,6 +152,7 @@ LABELS.update({p.key: p.label for t in LOAD_TYPES for p in t.params})
 def make_circuit(type_key, values, source):
     """values = the dialog's text fields (dict key -> text). Returns a Circuit or raises ValueError(readable message)."""
     t = BY_KEY[type_key]
+    values = {"profile": "24h", "load_factor": "1", **values}          # optional in the dialog
     count = read(values, "count", whole_number)
     p_kw, cos_phi, phases, note = t.unit(values, source)
     if phases == 3 and source.phases == 1:
@@ -172,4 +167,6 @@ def make_circuit(type_key, values, source):
         material=read(values, "material", lambda x: choice(x, ["Cu", "Al"])).lower(),
         max_drop_pct=read(values, "max_drop", pos_number),
         hours_per_month=read(values, "hours", lambda x: non_negative(number(x))),
+        profile=read(values, "profile", lambda x: choice(x, PROFILE_NAMES)),
+        load_factor=read(values, "load_factor", share),
         note=note)

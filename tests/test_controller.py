@@ -151,3 +151,10 @@ def test_the_form_conditions_reach_the_calculation_and_a_hot_installation_needs_
     hot = [r.sizing.section_mm2 for r in view.results[-1].rows]
     assert controller.project.defaults.ambient_c == 50.0
     assert all(h >= c for h, c in zip(hot, cool)) and hot != cool
+
+
+def test_a_billing_problem_is_reported_in_the_status_bar_without_blocking_the_results():
+    controller, view = started()
+    controller.project.circuits[0].hours_per_month = 5000                  # impossible for any profile
+    controller.calculate()
+    assert len(view.results) == 1 and view.results[0].billing is None and "Facture indisponible" in view.status[-1]

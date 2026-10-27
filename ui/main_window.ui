@@ -135,6 +135,20 @@
        </layout>
       </widget>
 
+      <widget class="QWidget" name="tabBilling">
+       <attribute name="title"><string>Facture MT</string></attribute>
+       <layout class="QVBoxLayout" name="billingLayout">
+        <item><widget class="QComboBox" name="seasonCombo"/></item>
+        <item><widget class="QTableWidget" name="billingTable"/></item>
+        <item>
+         <widget class="QLabel" name="billingLabel">
+          <property name="wordWrap"><bool>true</bool></property>
+          <property name="text"><string>Lancez le calcul depuis l'onglet Installation.</string></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
       <widget class="QWidget" name="tabCharts">
        <attribute name="title"><string>Graphiques</string></attribute>
        <layout class="QVBoxLayout" name="chartsLayout">

@@ -6,6 +6,7 @@ means adding ONE line here. No Qt in this file, so it is tested directly.
 from dataclasses import dataclass
 from typing import Callable
 
+from engine.billing import PROFILE_NAMES
 from engine.cables import INSULATIONS, METHODS
 from engine.installation import Circuit
 from engine.loads import power_from_s
@@ -36,6 +37,13 @@ def whole_number(text):
     if n != int(n) or n < 1:
         raise ValueError("doit être un entier supérieur ou égal à 1")
     return int(n)
+
+
+def share(text):
+    k = number(text)
+    if not 0 < k <= 1:
+        raise ValueError("doit être compris entre 0 (exclu) et 1")
+    return k
 
 
 def optional_choice(text, options):
@@ -93,6 +101,8 @@ FIELDS = [
     Field("Matériau", lambda c: c.material.capitalize(), lambda c, t: setattr(c, "material", choice(t, ["Cu", "Al"]).lower())),
     Field("Chute max (%)", lambda c: f"{c.max_drop_pct:g}", lambda c, t: setattr(c, "max_drop_pct", positive(number(t)))),
     Field("Heures/mois", lambda c: f"{c.hours_per_month:g}", lambda c, t: setattr(c, "hours_per_month", non_negative(number(t)))),
+    Field("Profil horaire", lambda c: c.profile, lambda c, t: setattr(c, "profile", choice(t, PROFILE_NAMES))),
+    Field("Facteur de charge", lambda c: f"{c.load_factor:g}", lambda c, t: setattr(c, "load_factor", share(t))),
     Field("Mode de pose", lambda c: c.method or "", lambda c, t: setattr(c, "method", optional_choice(t, METHODS))),
     Field("Isolant", lambda c: c.insulation or "", lambda c, t: setattr(c, "insulation", optional_choice(t, INSULATIONS))),
     Field("Groupés", lambda c: str(c.grouped), lambda c, t: setattr(c, "grouped", whole_number(t))),

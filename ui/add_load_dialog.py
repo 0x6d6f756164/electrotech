@@ -7,6 +7,8 @@ from pathlib import Path
 from PyQt6 import uic
 from PyQt6.QtWidgets import QDialog, QLabel, QLineEdit
 
+from engine.billing import PROFILE_NAMES
+
 UI_FILE = Path(__file__).with_name("add_load_dialog.ui")
 
 
@@ -21,6 +23,7 @@ class AddLoadDialog(QDialog):
         self.paramsLayout.setContentsMargins(0, 0, 0, 0)
         for t in load_types:
             self.typeCombo.addItem(t.label)
+        self.profileCombo.addItems(PROFILE_NAMES)
         self.typeCombo.currentIndexChanged.connect(self.show_type)
         self.buttonBox.accepted.connect(self.try_accept)
         self.buttonBox.rejected.connect(self.reject)
@@ -52,7 +55,8 @@ class AddLoadDialog(QDialog):
         v = {key: edit.text() for key, edit in self.param_edits.items()}
         v.update(name=self.nameEdit.text(), board=self.boardEdit.text(), count=self.countEdit.text(),
                  length=self.lengthEdit.text(), material=self.materialCombo.currentText(),
-                 phase=self.phaseCombo.currentText(), max_drop=self.maxDropEdit.text(), hours=self.hoursEdit.text())
+                 phase=self.phaseCombo.currentText(), max_drop=self.maxDropEdit.text(), hours=self.hoursEdit.text(),
+                 profile=self.profileCombo.currentText(), load_factor=self.loadFactorEdit.text())
         return v
 
     def try_accept(self):

@@ -48,6 +48,8 @@ class Circuit:
     method: Optional[str] = None                     # installation method; None = the installation's default
     insulation: Optional[str] = None                 # None = the installation's default
     grouped: int = 1                                 # circuits sharing the same route (reduces the cable capacity)
+    profile: str = "24h"                             # hours of the day the circuit runs (see engine/billing.py PROFILES)
+    load_factor: float = 1.0                         # share of the rated power really drawn while running (billing only)
 
     def current_a(self, source):
         u = source.v_phase if self.phases == 1 else source.v_line
@@ -82,7 +84,8 @@ def load_preset(path):
                 max_drop_pct=c["max_drop_pct"], hours_per_month=c.get("hours_per_month", 0.0),
                 installed_section_mm2=c.get("installed_section_mm2"),
                 installed_breaker_a=c.get("installed_breaker_a"), note=c.get("note", ""),
-                method=c.get("method"), insulation=c.get("insulation"), grouped=c.get("grouped", 1))
+                method=c.get("method"), insulation=c.get("insulation"), grouped=c.get("grouped", 1),
+                profile=c.get("profile", "24h"), load_factor=c.get("load_factor", 1.0))
         for c in raw["circuits"]
     ]
     return source, circuits, raw
@@ -108,6 +111,10 @@ def circuit_to_dict(c):
         d["insulation"] = c.insulation
     if c.grouped != 1:
         d["grouped"] = c.grouped
+    if c.profile != "24h":
+        d["profile"] = c.profile
+    if c.load_factor != 1.0:
+        d["load_factor"] = c.load_factor
     return d
 
 
