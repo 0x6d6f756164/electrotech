@@ -9,6 +9,8 @@ from app.balance_summary import summary
 from app.load_types import LOAD_TYPES, make_circuit
 from engine.balancing import apply_balance, balance_phases
 from engine.installation import PRESETS_DIR
+from report.excel import export_excel
+from report.pdf import export_pdf
 
 DEFAULT_FILE = PRESETS_DIR / "data_center.json"
 
@@ -49,6 +51,25 @@ class Controller:
             self.view.show_error(f"Impossible d'écrire {path}\n{e}")
             return
         self.view.show_status(f"Installation enregistrée dans {Path(path).name}")
+
+    def export_results(self):
+        """Save the current results as a PDF report or an Excel workbook (the file extension chooses)."""
+        if self.project.result is None:
+            self.view.show_status("Calculez d'abord (bouton Calculer), puis exportez les résultats.")
+            return
+        path = self.view.ask_export_path()
+        if not path:
+            return
+        suffix = Path(path).suffix.lower()
+        if suffix not in (".pdf", ".xlsx"):
+            self.view.show_error("Format non reconnu : choisissez un fichier .pdf ou .xlsx")
+            return
+        try:
+            (export_pdf if suffix == ".pdf" else export_excel)(self.project, path)
+        except OSError as e:
+            self.view.show_error(f"Impossible d'écrire {path}\n{e}")
+            return
+        self.view.show_status(f"Résultats exportés dans {Path(path).name}")
 
     # ---- editing
     def add_circuit(self):

@@ -137,7 +137,8 @@ def build():
 
     table_sheet(wb, "Cas de référence câbles", ["Identifiant", "Description", "Phases", "S (kVA)", "cos φ", "Longueur (m)", "Matériau",
                                                 "Mode de pose", "Ib (A)", "Calibre (A)", "Section (mm²)", "Chute de tension (%)",
-                                                "Méthode et références du calcul à la main"],
+                                                "Méthode et références du calcul à la main",
+                                                "Isolant", "Température ambiante (°C)", "Circuits groupés"],
                 [[f"CAS-{i}"] for i in range(1, 6)])
     table_sheet(wb, "Cas de référence global", ["Identifiant", "Description", "P totale (kW)", "Q totale (kvar)", "cos φ cible",
                                                 "Qc attendu (kvar)", "C attendue (µF)", "Facture attendue (DH)", "Méthode et références"],

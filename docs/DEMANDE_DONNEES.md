@@ -35,3 +35,9 @@ correction de température et de groupement ; il lui manque seulement les **vrai
 « Profil horaire » (24h, jour, commerce, soir, nuit : à quelles heures de la journée le circuit fonctionne) et « Facteur de charge » (part de la puissance nominale réellement appelée, entre 0 et 1).
 « Heures/mois » doit être renseigné : sans lui, la facture ne contient que la prime fixe.
 Pour le tarif : la **règle de l'énergie réactive** (seuil de cos φ, prix par kvarh ou majoration en %) est la donnée la plus importante à confirmer ; le programme gère aujourd'hui « kvarh facturés au-dessus du seuil ».
+
+## Vérifier le classeur avant de me l'envoyer
+`python tools/intake.py check donnees_projet.xlsx` : liste ce qui est rempli, signale chaque erreur (feuille + ligne), et compare le programme à vos
+calculs faits à la main (feuilles « Cas de référence »). Il faut que ce soit « PRÊT À IMPORTER » et que les cas de référence soient « conformes ».
+Colonnes facultatives ajoutées à droite des cas de référence câbles : Isolant, Température ambiante, Circuits groupés (sinon : les hypothèses retenues).
+Heures : à l'heure près (22:00, pas 21:30) ; un tarif doit couvrir les 24 heures de l'hiver et de l'été, sans trou ni chevauchement.

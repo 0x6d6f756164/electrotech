@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import Callable, Optional
 
+from app.assumptions import ASSUMPTIONS as A
 from app.fields import choice, non_negative, number, positive, share, whole_number
 from engine.billing import PROFILE_NAMES
 from engine.installation import Circuit
@@ -31,7 +32,7 @@ class LoadType:
     params: tuple                   # of Param
     unit: Callable                  # (values, source) -> (p_kw of ONE unit, cos_phi, phases, note)
     fixed_phases: Optional[int]     # 1 or 3, or None when the user chooses (misc)
-    default_drop: float = 5.0       # % : 3 for lighting, 5 for other uses
+    default_drop: float = A["drop_other_pct"]       # % : 3 for lighting, 5 for other uses (from the assumptions)
 
 
 # ---------------------------------------------------------------- parsing helpers
@@ -121,7 +122,8 @@ def misc_unit(v, source):
 
 MOTOR_HINT = ("Lire la plaque signalétique : puissance utile (mécanique), rendement, cos φ, tension nominale des enroulements du stator. "
               "Le couplage étoile/triangle est déduit de la tension du réseau.")
-PROVISIONAL = "Valeur par défaut PROVISOIRE : à remplacer par l'hypothèse retenue par l'équipe analyse."
+PROVISIONAL = "Valeur par défaut PROVISOIRE : à remplacer par l'hypothèse retenue par l'équipe analyse." if A["provisional"] else \
+    "Valeur par défaut issue des hypothèses de l'équipe analyse."
 
 LOAD_TYPES = (
     LoadType("motor3", "Moteur triphasé", MOTOR_HINT, (
@@ -133,14 +135,15 @@ LOAD_TYPES = (
         Param("cos_phi", "cos φ", "0.8"), Param("u_winding", "Tension nominale des enroulements (V)", "230")),
         motor_unit(1), 1),
     LoadType("led", "Lampe LED", "cos φ du driver : " + PROVISIONAL, (
-        Param("p_w", "Puissance par lampe (W)", "10"), Param("cos_phi", "cos φ", "0.9")),
-        lamp_unit, 1, default_drop=3.0),
+        Param("p_w", "Puissance par lampe (W)", "10"), Param("cos_phi", "cos φ", f"{A['cos_led']:g}")),
+        lamp_unit, 1, default_drop=A["drop_lighting_pct"]),
     LoadType("lamp", "Lampe classique (incandescence, halogène)", "cos φ = 1 pour une charge purement résistive.", (
-        Param("p_w", "Puissance par lampe (W)", "60"), Param("cos_phi", "cos φ", "1")),
-        lamp_unit, 1, default_drop=3.0),
+        Param("p_w", "Puissance par lampe (W)", "60"), Param("cos_phi", "cos φ", f"{A['cos_lamp']:g}")),
+        lamp_unit, 1, default_drop=A["drop_lighting_pct"]),
     LoadType("socket", "Prise de courant", "Le facteur d'utilisation Ku tient compte du fait que toutes les prises ne servent pas en même temps. " + PROVISIONAL, (
-        Param("i_a", "Courant assigné par prise (A)", "16"), Param("cos_phi", "cos φ", "0.9"), Param("ku", "Facteur d'utilisation Ku (0 à 1)", "0.5")),
-        socket_unit, 1),
+        Param("i_a", "Courant assigné par prise (A)", "16"), Param("cos_phi", "cos φ", f"{A['cos_socket']:g}"),
+        Param("ku", "Facteur d'utilisation Ku (0 à 1)", f"{A['ku_socket']:g}")),
+        socket_unit, 1, default_drop=A["drop_other_pct"]),
     LoadType("misc", "Divers (autre charge)", "Charge donnée directement par sa puissance active.", (
         Param("p_kw", "Puissance active (kW)", "1"), Param("cos_phi", "cos φ", "0.9"), Param("phases", "Phases (1 ou 3)", "1")),
         misc_unit, None),

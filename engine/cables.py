@@ -41,6 +41,9 @@ def base_capacity(section, material, method, insulation, loaded):
         if (row["insulation"], row["method"], row["material"], row["loaded_conductors"]) == (insulation, method, material, loaded):
             return row["values"][SECTIONS.index(section)], False
     f = TABLES["iz_derived_factors"]
+    if method not in f["method"]:
+        raise ValueError(f"Aucune valeur d'intensité admissible pour le mode de pose {method} (isolant {insulation}, {material}, "
+                         f"{loaded} conducteurs chargés) : table à compléter dans data/cables.json")
     return IZ_BASE[section] * f["method"][method] * f["insulation"][insulation] * f["loaded_conductors"][str(loaded)] * f["material"][material], True
 
 

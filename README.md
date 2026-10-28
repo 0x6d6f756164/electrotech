@@ -11,6 +11,7 @@
                 app/project.py   the state: source, circuits, target cos phi, last result
                 app/fields.py    one line per table column: header + how to show / parse it
                 app/balance_summary.py  text of the 'balance the phases?' confirmation
+                app/tables.py     the result tables and texts, shared by the window, the Excel export and the PDF report
                 app/load_types.py  one entry per load type (motor, lamp, socket...): nameplate fields -> Circuit
     VIEW        ui/main_window.ui + ui/main_window.py   passive: shows data, forwards clicks
                 ui/circuit_table_model.py               Qt adapter between the table and project.circuits
@@ -34,3 +35,7 @@
     docs/DEMANDE_DONNEES.md                       what we ask them for, by priority
     docs/CHECKLIST.md                             project checklist (design and aesthetics is the last item)
     The app opens a filled workbook directly ("Ouvrir un fichier", .xlsx): sheets Source and Circuits are read today.
+    tools/intake.py                               python tools/intake.py check|apply workbook.xlsx : checks the team's workbook, compares the program with
+                                                  the hand-calculated cases, then writes data/*.json (old files are backed up first)
+    data/assumptions.json                         modelling choices (default cos phi per load type, voltage-drop limits, ambient temperature...)
+    report/   export of the results: excel.py (one sheet per tab) and pdf.py (summary, tables, diagrams, charts, bill; matplotlib only)
