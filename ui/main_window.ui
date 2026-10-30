@@ -128,6 +128,12 @@
        <attribute name="title"><string>Courants</string></attribute>
        <layout class="QVBoxLayout" name="currentsLayout">
         <item>
+         <layout class="QHBoxLayout" name="phasorToolsLayout">
+          <item><widget class="QLabel" name="phasorHintLabel"><property name="text"><string>Survol : détails du circuit · molette : zoom · glisser : déplacer · double-clic : vue complète</string></property></widget></item>
+          <item><widget class="QPushButton" name="resetPhasorsButton"><property name="text"><string>Réinitialiser la vue</string></property></widget></item>
+         </layout>
+        </item>
+        <item>
          <widget class="QWidget" name="currentsHost">
           <layout class="QVBoxLayout" name="currentsHostLayout"/>
          </widget>
@@ -153,7 +159,13 @@
       <widget class="QWidget" name="tabCharts">
        <attribute name="title"><string>Graphiques</string></attribute>
        <layout class="QVBoxLayout" name="chartsLayout">
-        <item><widget class="QComboBox" name="chartCombo"/></item>
+        <item>
+         <layout class="QHBoxLayout" name="chartToolsLayout">
+          <item><widget class="QComboBox" name="chartCombo"/></item>
+          <item><widget class="QLabel" name="chartHintLabel"><property name="text"><string>Molette : zoom · Ctrl + molette : horizontal · Maj + molette : vertical · glisser : déplacer · double-clic : vue complète</string></property></widget></item>
+          <item><widget class="QPushButton" name="resetChartButton"><property name="text"><string>Réinitialiser la vue</string></property></widget></item>
+         </layout>
+        </item>
         <item>
          <widget class="QWidget" name="chartsHost">
           <layout class="QVBoxLayout" name="chartsHostLayout"/>

@@ -19,6 +19,7 @@ from ui.add_load_dialog import AddLoadDialog
 from ui.charts import CHART_NAMES, draw_chart
 from ui.circuit_table_model import CircuitTableModel
 from ui.plots import PhasorPlot
+from ui.zoom import ZoomPan
 
 UI_FILE = Path(__file__).with_name("main_window.ui")
 
@@ -35,11 +36,15 @@ class MainWindow(QMainWindow):
         self.phasor_plot = PhasorPlot(self.figure)
         self.canvas.mpl_connect("motion_notify_event", self.on_mouse_move)       # hover tooltips on the diagram
         self.canvas.mpl_connect("figure_leave_event", self.on_mouse_leave)
+        self.zoom_phasors = ZoomPan(self.canvas)                                  # wheel = zoom, drag = move, double-click = reset
+        self.resetPhasorsButton.clicked.connect(self.zoom_phasors.reset_view)
 
         # the "Graphiques" tab: a combo box picks which chart is drawn in the host widget
         self.chart_figure = Figure(figsize=(10, 6))
         self.chart_canvas = FigureCanvasQTAgg(self.chart_figure)
         self.chartsHostLayout.addWidget(self.chart_canvas)
+        self.zoom_charts = ZoomPan(self.chart_canvas)
+        self.resetChartButton.clicked.connect(self.zoom_charts.reset_view)
         self.chartCombo.addItems(CHART_NAMES)
         self.chartCombo.currentIndexChanged.connect(self.redraw_chart)
         self.last_project = None

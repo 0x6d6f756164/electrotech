@@ -80,7 +80,7 @@ class PhasorPlot:
         if event.inaxes is not None and event.xdata is not None:
             for p, panel in enumerate(self.panels):
                 if panel.ax is event.inaxes:
-                    a = nearest_arrow(panel.arrows, complex(event.xdata, event.ydata), panel.threshold)
+                    a = nearest_arrow(panel.arrows, complex(event.xdata, event.ydata), self.hit_radius(panel))
                     hit = None if a is None else (p, a)
         changed = hit != self.hover
         if changed:
@@ -96,6 +96,12 @@ class PhasorPlot:
                 panel.tooltip.set_visible(False)
                 changed = True
         return changed or hit is not None                # the tooltip follows the mouse while it is over an arrow
+
+    @staticmethod
+    def hit_radius(panel):
+        """How close (in amperes) the mouse must be to an arrow: 1.5 % of the visible width, so it works when zoomed."""
+        left, right = panel.ax.get_xlim()
+        return 0.015 * abs(right - left)
 
     def on_leave(self, event=None):
         """The mouse left the figure."""
@@ -117,10 +123,13 @@ class PhasorPlot:
 
     @staticmethod
     def place_tooltip(panel, text, event):
+        """The box goes to the side of the mouse that has more room in the FIGURE (so it never leaves the window),
+        wherever the view is zoomed or moved."""
         tip = panel.tooltip
         tip.set_text(text)
         tip.xy = (event.xdata, event.ydata)
-        right_half = event.xdata > 0                      # keep the box inside the axes
-        tip.set_position((-12 if right_half else 12, 12))
-        tip.set_ha("right" if right_half else "left")
+        pixel_x = panel.ax.transData.transform((event.xdata, event.ydata))[0]
+        more_room_on_the_right = pixel_x < panel.ax.figure.bbox.width / 2
+        tip.set_position((12 if more_room_on_the_right else -12, 12))
+        tip.set_ha("left" if more_room_on_the_right else "right")
         tip.set_visible(True)

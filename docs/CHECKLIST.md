@@ -13,12 +13,12 @@
 - [x] Facture MT (squelette complet) : énergie par tranche horaire et saison, prime fixe, énergie réactive, pertes du transformateur client, avant/après compensation, économie annuelle ; onglet Facture MT + graphique ; tarif et transformateur PROVISOIRES
 - [x] Chaîne d'import des données : `python tools/intake.py check|apply classeur.xlsx` vérifie le classeur de l'équipe (erreurs par feuille et ligne), compare le programme aux calculs faits à la main, puis écrit data/*.json (sauvegarde des anciens fichiers)
 - [x] Export des résultats : rapport PDF (résumé, tableaux, diagrammes, graphiques, facture) et classeur Excel, mêmes chiffres que l'écran
+- [x] Zoom et déplacement sur les diagrammes de phaseurs et les graphiques : molette (Ctrl = horizontal, Maj = vertical), glisser, double-clic et bouton « Réinitialiser la vue » ; les infobulles suivent la zone visible
 - [x] Équilibrage des phases : proposition (recherche locale + redémarrages, optimum exact retrouvé sur les petits cas), confirmation, application, recalcul automatique
 - [x] Dialogue « ajouter une charge » par type (moteurs mono/tri avec couplage étoile/triangle déduit, lampes LED/classiques, prises avec Ku, divers)
 
 ## Reste à faire, NON bloqué par l'équipe (dans l'ordre conseillé)
-- [ ] 1. Zoom / mise à l'échelle des diagrammes de phaseurs et des graphiques (molette, réinitialiser la vue) — idée à faire plus tard
-- [ ] 2. HOW_IT_WORKS.md + questions/réponses pour l'oral
+- [ ] 1. HOW_IT_WORKS.md + questions/réponses pour l'oral
 
 ## Bloqué : les données sont arrivées mais l'équipe analyse doit encore les traiter
 (à la livraison du classeur rempli : `python tools/intake.py check`, corriger les erreurs signalées, puis `apply`)
