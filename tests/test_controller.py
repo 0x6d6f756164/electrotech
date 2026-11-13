@@ -20,7 +20,7 @@ class FakeView:
     def refresh_circuits(self): self.refreshes += 1
     def show_settings(self, source, target_cos, step_kvar, defaults): self.shown_settings = (source, target_cos, step_kvar, defaults)
     def read_settings(self): return self.settings
-    def show_results(self, project): self.results.append(project.result)
+    def show_results(self, project, switch_tab=True): self.results.append(project.result); self.switched = switch_tab
     def show_error(self, message): self.errors.append(message)
     def show_status(self, message): self.status.append(message)
     def ask_open_path(self): return self.open_path

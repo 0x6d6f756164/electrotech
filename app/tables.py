@@ -14,6 +14,9 @@ CURRENT_HEADERS = ["Conducteur", "|I| avant (A)", "Angle avant (°)", "|I| aprè
 BILLING_HEADERS = ["Poste (DH)", "Avant : quantité", "Avant : montant", "Après : quantité", "Après : montant"]
 
 
+COMPARISON_HEADERS = ["Indicateur", "A", "B", "Écart (B − A)", "Écart (%)"]
+
+
 def dh(x):
     return f"{x:,.0f}".replace(",", " ")
 
@@ -117,3 +120,20 @@ def summary_lines(project):
     if provisional:
         lines.append(("ATTENTION", "Les tables de câbles utilisées sont PROVISOIRES : résultats à ne pas utiliser pour une installation réelle."))
     return lines
+
+
+def format_value(value, indicator):
+    return "—" if value is None else f"{value:,.{indicator.decimals}f}".replace(",", " ")
+
+
+def comparison_table(comparison):
+    """-> (headers, rows, verdicts): one row per indicator, and for each row "better" / "worse" / "same" / None (for B against A)."""
+    rows, verdicts = [], []
+    for r in comparison.rows:
+        ind = r.indicator
+        label = f"{ind.label} ({ind.unit})" if ind.unit else ind.label
+        delta = "—" if r.delta is None else f"{r.delta:+,.{ind.decimals}f}".replace(",", " ")
+        pct = "—" if r.pct is None else f"{r.pct:+.1f} %"
+        rows.append([label, format_value(r.a, ind), format_value(r.b, ind), delta, pct])
+        verdicts.append(r.verdict)
+    return COMPARISON_HEADERS, rows, verdicts

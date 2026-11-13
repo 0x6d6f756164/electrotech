@@ -11,6 +11,14 @@
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="mainLayout">
     <item>
+     <layout class="QHBoxLayout" name="headerLayout">
+      <item><widget class="QLabel" name="titleLabel"><property name="text"><string>Dimensionnement électrique BT et facture MT</string></property></widget></item>
+      <item><widget class="QPushButton" name="helpButton"><property name="text"><string>? Aide</string></property></widget></item>
+      <item><widget class="QLabel" name="themeLabel"><property name="text"><string>Thème</string></property></widget></item>
+      <item><widget class="QComboBox" name="themeCombo"/></item>
+     </layout>
+    </item>
+    <item>
      <widget class="QTabWidget" name="tabs">
       <property name="currentIndex"><number>0</number></property>
 
@@ -128,6 +136,12 @@
        <attribute name="title"><string>Courants</string></attribute>
        <layout class="QVBoxLayout" name="currentsLayout">
         <item>
+         <layout class="QHBoxLayout" name="phasorToolsLayout">
+          <item><widget class="QLabel" name="phasorHintLabel"><property name="text"><string>Survol : détails du circuit · molette : zoom · glisser : déplacer · double-clic : vue complète</string></property></widget></item>
+          <item><widget class="QPushButton" name="resetPhasorsButton"><property name="text"><string>Réinitialiser la vue</string></property></widget></item>
+         </layout>
+        </item>
+        <item>
          <widget class="QWidget" name="currentsHost">
           <layout class="QVBoxLayout" name="currentsHostLayout"/>
          </widget>
@@ -150,10 +164,98 @@
        </layout>
       </widget>
 
+      <widget class="QWidget" name="tabComparison">
+       <attribute name="title"><string>Comparaison</string></attribute>
+       <layout class="QVBoxLayout" name="comparisonLayout">
+        <item>
+         <widget class="QLabel" name="comparisonIntroLabel">
+          <property name="wordWrap"><bool>true</bool></property>
+          <property name="text"><string>Étape 1 sur 3</string></property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="slotsLayout">
+        <item>
+         <widget class="QGroupBox" name="slotAGroup">
+          <property name="title"><string>1 · A : installation de référence</string></property>
+          <layout class="QVBoxLayout" name="slotALayout">
+           <item><widget class="QLabel" name="slotALabel"><property name="text"><string>Aucune installation choisie</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+           <item>
+            <layout class="QHBoxLayout" name="slotAButtons">
+             <item><widget class="QPushButton" name="useCurrentAButton"><property name="text"><string>Installation actuelle</string></property></widget></item>
+             <item><widget class="QPushButton" name="loadFileAButton"><property name="text"><string>Fichier…</string></property></widget></item>
+             <item><widget class="QLabel" name="surfaceALabel"><property name="text"><string>Surface (facultatif)</string></property></widget></item>
+             <item>
+              <widget class="QDoubleSpinBox" name="surfaceASpin">
+               <property name="suffix"><string> m²</string></property>
+               <property name="decimals"><number>0</number></property>
+               <property name="minimum"><double>0.0</double></property>
+               <property name="maximum"><double>10000000.0</double></property>
+               <property name="specialValueText"><string>inconnue</string></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="slotBGroup">
+          <property name="title"><string>2 · B : installation comparée</string></property>
+          <layout class="QVBoxLayout" name="slotBLayout">
+           <item><widget class="QLabel" name="slotBLabel"><property name="text"><string>Aucune installation choisie</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+           <item>
+            <layout class="QHBoxLayout" name="slotBButtons">
+             <item><widget class="QPushButton" name="useCurrentBButton"><property name="text"><string>Installation actuelle</string></property></widget></item>
+             <item><widget class="QPushButton" name="loadFileBButton"><property name="text"><string>Fichier…</string></property></widget></item>
+             <item><widget class="QComboBox" name="scenarioCombo"/></item>
+             <item><widget class="QPushButton" name="applyScenarioButton"><property name="text"><string>Scénario → B</string></property></widget></item>
+             <item><widget class="QLabel" name="surfaceBLabel"><property name="text"><string>Surface (facultatif)</string></property></widget></item>
+             <item>
+              <widget class="QDoubleSpinBox" name="surfaceBSpin">
+               <property name="suffix"><string> m²</string></property>
+               <property name="decimals"><number>0</number></property>
+               <property name="minimum"><double>0.0</double></property>
+               <property name="maximum"><double>10000000.0</double></property>
+               <property name="specialValueText"><string>inconnue</string></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="comparisonBodyLayout">
+          <item><widget class="QTableWidget" name="comparisonTable"/></item>
+          <item>
+           <layout class="QVBoxLayout" name="comparisonChartLayout">
+            <item><widget class="QComboBox" name="comparisonChartCombo"/></item>
+            <item><widget class="QLabel" name="comparisonHintLabel"><property name="text"><string>Molette : zoom · glisser : déplacer · double-clic : vue complète</string></property></widget></item>
+            <item>
+             <widget class="QWidget" name="comparisonChartHost">
+              <layout class="QVBoxLayout" name="comparisonChartHostLayout"/>
+             </widget>
+            </item>
+           </layout>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+
       <widget class="QWidget" name="tabCharts">
        <attribute name="title"><string>Graphiques</string></attribute>
        <layout class="QVBoxLayout" name="chartsLayout">
-        <item><widget class="QComboBox" name="chartCombo"/></item>
+        <item>
+         <layout class="QHBoxLayout" name="chartToolsLayout">
+          <item><widget class="QComboBox" name="chartCombo"/></item>
+          <item><widget class="QLabel" name="chartHintLabel"><property name="text"><string>Molette : zoom · Ctrl + molette : horizontal · Maj + molette : vertical · glisser : déplacer · double-clic : vue complète</string></property></widget></item>
+          <item><widget class="QPushButton" name="resetChartButton"><property name="text"><string>Réinitialiser la vue</string></property></widget></item>
+         </layout>
+        </item>
         <item>
          <widget class="QWidget" name="chartsHost">
           <layout class="QVBoxLayout" name="chartsHostLayout"/>

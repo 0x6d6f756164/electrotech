@@ -2,18 +2,20 @@
 import textwrap
 from datetime import datetime
 
+from matplotlib import rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
 from app import tables
 from engine.billing import SEASONS
-from ui.charts import CHART_NAMES, draw_chart
+from ui import theme
+from ui.charts import CHART_NAMES, COMPARISON_CHART_NAMES, draw_chart, draw_comparison_chart
 from ui.plots import PhasorPlot
 
 PAGE = (11.69, 8.27)                     # A4 landscape, inches
 ROWS_PER_PAGE = 20
-HEADER_COLOR, RED_COLOR = "#1F4E78", "#f8d7da"
+HEADER_COLOR, RED_COLOR = theme.palette("clair")["header_bg"], theme.palette("clair")["danger_bg"]
 
 
 def new_page(title):
@@ -56,8 +58,9 @@ def draw_table(ax, headers, rows, red_rows=(), font=7.5):
         cell.set_facecolor(HEADER_COLOR)
         cell.set_text_props(color="white", fontweight="bold")
     for r in set(red_rows):
-        for col in range(len(headers)):
-            table[r + 1, col].set_facecolor(RED_COLOR)
+        if 0 <= r < len(rows):                                   # a red row of ANOTHER page of the same table is not on this one
+            for col in range(len(headers)):
+                table[r + 1, col].set_facecolor(RED_COLOR)
 
 
 def table_pages(title, headers, rows, red_rows=(), note=""):
@@ -86,10 +89,11 @@ def chart_page(project, name):
     fig = Figure(figsize=PAGE)
     FigureCanvasAgg(fig)
     draw_chart(fig, name, project)
+    fig.tight_layout(rect=(0, 0.045, 1, 1))              # keep the bottom strip free for the page footer
     return fig
 
 
-def pages(project):
+def pages(project, comparison=None):
     result = project.result
     out = summary_page(project)
     out += table_pages("Câbles et chutes de tension", *tables.cable_table(result))
@@ -98,6 +102,7 @@ def pages(project):
     FigureCanvasAgg(fig)
     PhasorPlot(fig).draw(*project.arrows)
     fig.suptitle("Courants de phase avant et après compensation (chaque circuit est une flèche, chaînées sur chaque phase)", fontsize=11)
+    fig.tight_layout(rect=(0, 0.045, 1, 0.95))
     out.append(fig)
     out += [chart_page(project, name) for name in CHART_NAMES]
     if result.billing is not None:
@@ -107,11 +112,22 @@ def pages(project):
         fig = new_page("Facture MT")
         fig.text(0.04, 0.85, textwrap.fill(tables.billing_text(result), 120), fontsize=10, va="top")
         out.append(fig)
+    if comparison is not None:
+        headers, rows, verdicts = tables.comparison_table(comparison)
+        note = f"A : {comparison.a.name}.   B : {comparison.b.name}.   Rouge : B est moins bon que A pour cet indicateur."
+        out += table_pages("Comparaison de deux installations", headers, rows, [i for i, v in enumerate(verdicts) if v == "worse"], note=note)
+        for name in COMPARISON_CHART_NAMES:
+            fig = Figure(figsize=PAGE)
+            FigureCanvasAgg(fig)
+            draw_comparison_chart(fig, name, comparison)
+            fig.tight_layout(rect=(0, 0.045, 1, 1))
+            out.append(fig)
     return out
 
 
-def export_pdf(project, path):
-    with PdfPages(path, metadata={"Title": "Rapport de dimensionnement électrique", "Creator": "Mini-projet électrotechnique"}) as pdf:
-        for number, fig in enumerate(pages(project), start=1):
+def export_pdf(project, path, comparison=None):
+    """The report is always drawn in the light theme (it is meant to be printed), whatever the window shows."""
+    with theme.using("clair"), rc_context(theme.mpl_rc("clair")), PdfPages(path, metadata={"Title": "Rapport de dimensionnement électrique", "Creator": "Mini-projet électrotechnique"}) as pdf:
+        for number, fig in enumerate(pages(project, comparison), start=1):
             footer(fig, number)
             pdf.savefig(fig)

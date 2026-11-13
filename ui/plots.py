@@ -5,9 +5,11 @@ from cmath import rect
 from dataclasses import dataclass
 from math import radians
 
-from app.phasors import nearest_arrow
+from matplotlib import rc_context
 
-COLORS = {"L1": "tab:brown", "L2": "black", "L3": "tab:red", "N": "tab:blue"}
+from app.phasors import nearest_arrow
+from ui import theme
+
 LINE_WIDTH = {"load": 1.3, "capacitor": 1.6, "neutral": 2.2, "total": 2.8}
 HOVER_FACTOR = 2.0
 ARROW_STYLE = {"load": "->,head_length=0.25,head_width=0.12"}              # small heads: many loads are chained
@@ -33,7 +35,12 @@ class PhasorPlot:
 
     # ------------------------------------------------------------ drawing
     def draw(self, before, after):
+        with rc_context(theme.mpl_rc()):                     # colors of the current theme (light / dark)
+            self._draw(before, after)
+
+    def _draw(self, before, after):
         self.fig.clear()
+        self.fig.set_facecolor(theme.palette()["surface"])
         self.panels, self.hover = [], None
         points = [p for arrows in (before, after) for a in arrows for p in (a.start, a.end)]
         limit = max((abs(p) for p in points), default=1.0) * 1.2 or 1.0         # same scale on both diagrams
@@ -41,22 +48,24 @@ class PhasorPlot:
             ax = self.fig.add_subplot(1, 2, k)
             self.draw_axes(ax, title, limit)
             artists = [self.draw_arrow(ax, a, i) for i, a in enumerate(arrows)]
+            p = theme.palette()
             tooltip = ax.annotate("", xy=(0, 0), xytext=(12, 12), textcoords="offset points", fontsize=8, zorder=10,
-                                  bbox=dict(boxstyle="round", fc="white", ec="0.4"), visible=False)
+                                  bbox=dict(boxstyle="round", fc=p["surface"], ec=p["muted"]), visible=False)
             self.panels.append(Panel(ax, arrows, artists, tooltip, 0.03 * limit))
         self.fig.tight_layout()
 
     @staticmethod
     def draw_axes(ax, title, limit):
+        p = theme.palette()
         ax.set_xlim(-limit, limit)
         ax.set_ylim(-limit, limit)
         ax.set_aspect("equal")
-        ax.axhline(0, color="0.85", lw=0.8)
-        ax.axvline(0, color="0.85", lw=0.8)
+        ax.axhline(0, color=p["border"], lw=0.8)
+        ax.axvline(0, color=p["border"], lw=0.8)
         for name, degrees_ in (("V1", 0), ("V2", -120), ("V3", 120)):           # voltage references
             end = rect(0.92 * limit, radians(degrees_))
-            ax.plot([0, end.real], [0, end.imag], color="0.75", ls=":", lw=1)
-            ax.text(end.real, end.imag, name, color="0.55", fontsize=8)
+            ax.plot([0, end.real], [0, end.imag], color=p["muted"], ls=":", lw=1, alpha=0.7)
+            ax.text(end.real, end.imag, name, color=p["muted"], fontsize=8)
         ax.set_title(title, fontsize=10)
         ax.set_xlabel("Partie réelle (A)", fontsize=8)
         ax.set_ylabel("Partie imaginaire (A)", fontsize=8)
@@ -64,7 +73,8 @@ class PhasorPlot:
 
     @staticmethod
     def draw_arrow(ax, a, index):
-        color = "tab:green" if a.kind == "capacitor" else COLORS[a.conductor]
+        p = theme.palette()
+        color = p["capacitor"] if a.kind == "capacitor" else p["phase"][a.conductor]
         alpha = 0.55 if a.kind == "load" and index % 2 else 1.0                  # alternate shades to tell chained loads apart
         artist = ax.annotate("", xy=(a.end.real, a.end.imag), xytext=(a.start.real, a.start.imag),
                              arrowprops=dict(arrowstyle=ARROW_STYLE.get(a.kind, "->"), color=color, lw=LINE_WIDTH[a.kind], alpha=alpha,
@@ -80,7 +90,7 @@ class PhasorPlot:
         if event.inaxes is not None and event.xdata is not None:
             for p, panel in enumerate(self.panels):
                 if panel.ax is event.inaxes:
-                    a = nearest_arrow(panel.arrows, complex(event.xdata, event.ydata), panel.threshold)
+                    a = nearest_arrow(panel.arrows, complex(event.xdata, event.ydata), self.hit_radius(panel))
                     hit = None if a is None else (p, a)
         changed = hit != self.hover
         if changed:
@@ -96,6 +106,12 @@ class PhasorPlot:
                 panel.tooltip.set_visible(False)
                 changed = True
         return changed or hit is not None                # the tooltip follows the mouse while it is over an arrow
+
+    @staticmethod
+    def hit_radius(panel):
+        """How close (in amperes) the mouse must be to an arrow: 1.5 % of the visible width, so it works when zoomed."""
+        left, right = panel.ax.get_xlim()
+        return 0.015 * abs(right - left)
 
     def on_leave(self, event=None):
         """The mouse left the figure."""
@@ -117,10 +133,13 @@ class PhasorPlot:
 
     @staticmethod
     def place_tooltip(panel, text, event):
+        """The box goes to the side of the mouse that has more room in the FIGURE (so it never leaves the window),
+        wherever the view is zoomed or moved."""
         tip = panel.tooltip
         tip.set_text(text)
         tip.xy = (event.xdata, event.ydata)
-        right_half = event.xdata > 0                      # keep the box inside the axes
-        tip.set_position((-12 if right_half else 12, 12))
-        tip.set_ha("right" if right_half else "left")
+        pixel_x = panel.ax.transData.transform((event.xdata, event.ydata))[0]
+        more_room_on_the_right = pixel_x < panel.ax.figure.bbox.width / 2
+        tip.set_position((12 if more_room_on_the_right else -12, 12))
+        tip.set_ha("left" if more_room_on_the_right else "right")
         tip.set_visible(True)

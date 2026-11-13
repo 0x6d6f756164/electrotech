@@ -12,6 +12,7 @@ from app.project import Project
 from ui.main_window import MainWindow
 
 qt_app = QApplication(sys.argv)
+qt_app.setStyle("Fusion")                # the same look on every system (the stylesheet in ui/theme.py builds on it)
 window = MainWindow()
 controller = Controller(Project(), window)
 window.set_controller(controller)       # buttons -> controller methods

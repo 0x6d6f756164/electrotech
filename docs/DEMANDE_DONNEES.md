@@ -1,43 +1,46 @@
-# Demande de données et d'analyse — mini-projet électrotechnique
+# Ce que nous attendons de l'équipe : quoi, pourquoi, et où cela apparaît dans l'application
 
-Fichier à remplir : **`donnees_projet_template.xlsx`** (un seul classeur, une feuille par sujet, cases jaunes à remplir).
-Règle d'or : pour chaque valeur, **écrivez la source** (norme + n° de tableau + page, ou document + date).
-Cellule inconnue : laissez vide, ne mettez pas 0.
+Tout se remplit dans **`donnees_projet_template.xlsx`** (cases jaunes, une feuille par sujet).
+Règles : ne pas renommer les feuilles ni les colonnes · case inconnue = vide (pas 0) · **toujours écrire la source** (norme + n° de tableau + page, ou document + date).
 
-## Par ordre de priorité
+## Vue d'ensemble
 
-| # | Feuilles | Ce que c'est | Ce que ça débloque |
-|---|----------|--------------|--------------------|
-| 1 | Intensités admissibles, Facteur température, Facteur groupement, Hypothèses | Tableaux **NF C 15-100 / UTE C 15-105** : courant admissible par section, isolant (PVC/PR), mode de pose, Cu/Al ; facteurs de correction ; chutes de tension max ; choix de pose et de température ; cos φ par défaut par type de charge ; facteurs Ku/Ks | Sections de câbles fiables (aujourd'hui : valeurs **provisoires**) |
-| 2 | Tarif MT, Tranches | Grille tarifaire MT (ONEE) : prime fixe, prix du kWh par tranche horaire et par saison, règle de l'énergie réactive, TVA | Facture d'électricité |
-| 3 | Transformateur | Puissance, pertes à vide P0, pertes en charge Pcc, ucc (plaque ou fiche constructeur ; à défaut, valeurs de catalogue avec la référence) | Pertes du transformateur client MT |
-| 4 | Source, Circuits | Installation du centre commercial : un circuit par ligne (nom, tableau, mono/tri, S en kVA, cos φ, longueur, matériau, section et calibre installés si connus, heures de fonctionnement par mois) | Fonction de comparaison |
-| 5 | Factures | Factures réelles (kWh par tranche, kvarh, puissance max, montant) | Vérifier le calcul de facture |
-| 6 | Cas de référence câbles / global | 3 à 5 calculs **faits à la main** (entrées + résultats + méthode) | Deviennent des tests automatiques : le programme doit retrouver vos résultats |
+| # | Ce qu'il faut | Feuille(s) | Pourquoi | Où on le voit dans l'application |
+|---|---------------|-----------|----------|----------------------------------|
+| 1 | Tableaux de la norme NF C 15-100 / UTE C 15-105 : courants admissibles, facteurs de température et de groupement | Intensités admissibles, Facteur température, Facteur groupement | Aujourd'hui ces valeurs sont des **approximations de départ**. Tant qu'elles ne sont pas vérifiées, aucune section de câble ni aucun calibre n'est fiable | Onglet **Câbles et chutes de tension** (colonnes Section, Iz corrigé, k température, k groupement, **Tables : provisoires**) · graphique « Sections des câbles » · avertissement rouge dans la barre d'état |
+| 2 | Hypothèses retenues, justifiées | Hypothèses | Choix de modélisation que l'application ne peut pas deviner (température, mode de pose, limites de chute de tension, cos φ par défaut, Ku, Ks) | Onglet **Installation** (température, mode de pose, isolant, cos φ souhaité) · fenêtre **Ajouter une charge** (valeurs par défaut) · colonne « Limite (%) » et lignes rouges des Câbles |
+| 3 | Tarif MT officiel : prime fixe, prix du kWh par tranche et par saison, TVA, **règle de l'énergie réactive** | Tarif MT, Tranches | La facture est calculée avec un tarif **provisoire** | Onglet **Facture MT** · graphique « Facture MT par poste » · lignes « Facture » de la Comparaison · pages Facture du PDF |
+| 4 | Transformateur du client MT : Sn, pertes à vide P0, pertes en charge Pcc (en watts) | Transformateur | Le sujet demande d'ajouter les pertes du transformateur à la facture. Sinon le programme les estime | Onglet **Facture MT**, ligne « Pertes du transformateur » et phrase « Transformateur utilisé » |
+| 5 | **L'installation du centre commercial** : circuits (tableau, mono/tri, S en kVA, cos φ, longueur, matériau, heures de fonctionnement, profil horaire, facteur de charge), type de source, **surface en m²** | Source, Circuits | C'est la valeur ajoutée demandée par le professeur : comparer deux installations réelles | Onglet **Installation** (tableau) · onglet **Comparaison** (côté B, « Fichier… ») · surface → lignes « par m² » |
+| 6 | Calculs **faits à la main** (3 à 5 câbles, 1 à 3 compensations) | Cas de référence câbles / global | Prouver que le programme calcule juste : l'outil compare vos résultats aux siens | Pas d'écran : rapport de vérification (`python tools/intake.py check`), à citer dans le rapport |
+| 7 | Factures d'électricité réelles (6 à 12 mois) | Factures | Vérifier que la facture calculée a le bon ordre de grandeur | Rapport (comparaison calculé / réel) ; pas encore branché dans l'application |
+| 8 | Réponses de l'entreprise du data center | (questions ci-dessous) | Le schéma se contredit et ne donne pas tout : les résultats du data center reposent sur des hypothèses | Tous les onglets, sur l'installation d'exemple chargée au lancement |
+| 9 | Partie rédigée : hypothèses, méthodes de calcul, interprétation des résultats | (rapport) | Livrable du projet : l'application calcule, mais ne commente pas | Rapport + présentation (utilisez les exports PDF/Excel et les captures) |
+
+## Précisions sur les points délicats
+- **Points 1 et 2** : indiquer pour chaque ligne le tableau de la norme. Les valeurs doivent croître avec la section ; le facteur vaut 1 à 30 °C et pour 1 circuit. Les modes de pose sont des lettres (B, C, E, F…).
+- **Point 3** : les heures sont à l'heure près (22:00, pas 21:30) et les tranches doivent couvrir les **24 heures**, en hiver et en été, sans trou ni chevauchement. Si la prime fixe est donnée par kVA et par an, notez l'unité exacte dans la colonne « Source / remarque » : je m'adapte. La **règle de l'énergie réactive** (seuil de cos φ, prix ou pénalité) est la donnée la plus importante à confirmer.
+- **Point 5** : si une ligne regroupe plusieurs appareils identiques, S est la puissance **totale** du circuit. Un fichier Excel, LibreOffice ou CSV convient.
+- **Point 6** : calcul indépendant du programme, avec la norme, pas une copie de ses résultats.
+
+## Questions à poser à l'entreprise du data center
+1. Le schéma liste 70,4 kVA par tableau onduleur mais annonce 41 kVA ; le tableau de climatisation liste 44,4 kVA mais annonce 3 kVA. Quels sont les vrais appels de puissance (facteur d'utilisation) ?
+2. Longueurs des câbles, mode de pose, nombre de circuits qui partagent un cheminement, température ambiante.
+3. cos φ des serveurs et des climatiseurs, heures de fonctionnement.
 
 ## Pour le centre commercial (à demander à l'administration)
-- Schémas unifilaires (comme celui du data center) ou liste des départs avec puissances et sections
-- Puissance souscrite et type de contrat MT
-- Plaque signalétique du transformateur
-- 6 à 12 mois de factures
-- Longueurs de câbles approximatives et mode de pose (chemins de câbles, fourreaux...)
+Schémas unifilaires ou liste des départs avec puissances et sections · puissance souscrite et contrat MT · plaque du transformateur · 6 à 12 mois de factures · longueurs de câbles et mode de pose · horaires d'ouverture · **surface en m²**.
 
-## Ce que le programmeur fait avec ça
-Feuilles **Source** et **Circuits** : le programme les ouvre déjà directement (bouton « Ouvrir un fichier », format .xlsx).
-Les autres feuilles : je les branche dès qu'elles sont remplies. Si vous changez un titre de colonne, prévenez-moi.
+## Vérifier avant de rendre le classeur
+`python tools/intake.py check donnees_projet.xlsx` : liste ce qui est rempli, signale chaque erreur (feuille + ligne) et compare le programme à vos calculs. Il faut **PRÊT À IMPORTER** et les cas de référence **conformes**. Si le programme et votre calcul à la main divergent, on cherche ensemble : l'un des deux a tort.
 
-## Nouvelles colonnes de la feuille Circuits (facultatives)
-« Mode de pose », « Isolant », « Groupés » (nombre de circuits qui partagent le même cheminement). Vide = valeur par défaut de l'installation
-(température ambiante, mode de pose et isolant par défaut sont réglés dans l'écran principal). Le programme applique déjà les facteurs de
-correction de température et de groupement ; il lui manque seulement les **vraies valeurs** (feuilles Intensités admissibles, Facteur température, Facteur groupement).
+## Ce que l'équipe peut aussi faire tout de suite
+- **Tester l'application** et noter ce qui est confus ou faux (captures d'écran + ce qui était attendu).
+- **Relire le guide** (onglet Aide) et les libellés : une relecture en français technique est utile.
+- Proposer des **scénarios** à comparer dans l'onglet Comparaison (« que se passe-t-il si… ? »).
 
-## Pour la facture : deux colonnes de plus dans la feuille Circuits
-« Profil horaire » (24h, jour, commerce, soir, nuit : à quelles heures de la journée le circuit fonctionne) et « Facteur de charge » (part de la puissance nominale réellement appelée, entre 0 et 1).
-« Heures/mois » doit être renseigné : sans lui, la facture ne contient que la prime fixe.
-Pour le tarif : la **règle de l'énergie réactive** (seuil de cos φ, prix par kvarh ou majoration en %) est la donnée la plus importante à confirmer ; le programme gère aujourd'hui « kvarh facturés au-dessus du seuil ».
+## Répartition conseillée (10 personnes)
+2 sur la norme et les hypothèses (1-2) · 2 sur le tarif et le transformateur (3-4) · 2 à 3 sur le centre commercial et ses factures (5, 7) · 2 sur les calculs à la main (6) · le reste sur le rapport et la présentation (9).
 
-## Vérifier le classeur avant de me l'envoyer
-`python tools/intake.py check donnees_projet.xlsx` : liste ce qui est rempli, signale chaque erreur (feuille + ligne), et compare le programme à vos
-calculs faits à la main (feuilles « Cas de référence »). Il faut que ce soit « PRÊT À IMPORTER » et que les cas de référence soient « conformes ».
-Colonnes facultatives ajoutées à droite des cas de référence câbles : Isolant, Température ambiante, Circuits groupés (sinon : les hypothèses retenues).
-Heures : à l'heure près (22:00, pas 21:30) ; un tarif doit couvrir les 24 heures de l'hiver et de l'été, sans trou ni chevauchement.
+## Ordre d'urgence
+1 et 2 d'abord (ils débloquent des câbles fiables), puis 3-4 (facture), 5 (comparaison avec le centre commercial), 6, puis 7-9.

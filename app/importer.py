@@ -1,50 +1,68 @@
-"""Read an installation from the Excel template filled in by the data team (data/templates/installation_template.xlsx).
+"""Read an installation (source + circuits) from a spreadsheet or a text file: Excel, LibreOffice, old Excel, CSV...
 
-Sheet "Source"   : two columns, parameter | value
-Sheet "Circuits" : one header row + one row per circuit. Columns are found BY NAME (order does not matter),
-                   with the same headers as the table in the application (see app/fields.py).
-Every cell is parsed by the same code as the GUI table, so Excel and the screen accept exactly the same values.
+Sheet "Source"   : two columns, parameter | value                              (optional: without it the current source is kept)
+Sheet "Circuits" : one header row + one row per circuit. Columns are found BY NAME (order does not matter, accents, capitals
+                   and spaces do not matter either), with the same headers as the table in the application (app/fields.py).
+A file with a single sheet (every CSV) is taken as the circuits sheet.
+Every cell is parsed by the same code as the GUI table, so every format and the screen accept exactly the same values.
 """
+import re
+import unicodedata
+from pathlib import Path
+
 from app.fields import FIELDS
+from app.readers import read_sheets
 from engine.installation import Circuit, Source
 from engine.loads import power_from_s
 
 SOURCE_SHEET, CIRCUITS_SHEET = "Source", "Circuits"
 SOURCE_LABELS = ("Type de source (1 = mono, 3 = tri)", "Tension simple (V)", "Fréquence (Hz)")   # also used by tools/make_template.py
+SOURCE_PREFIXES = ("typedesource", "tensionsimple", "frequence")
 REQUIRED = ["Circuit", "Phases", "S (kVA)", "cos φ"]
+ALIASES = {"nom": "circuit", "name": "circuit", "board": "tableau", "kva": "skva", "s": "skva", "cos": "cosphi",
+           "length": "longueurm", "longueur": "longueurm", "material": "materiau"}
+
+
+def norm(text):
+    """'S (kVA)', 's(kva)' and 'S kVA' are the same header: lower case, no accents, no spaces or punctuation."""
+    text = unicodedata.normalize("NFKD", str(text).lower().replace("φ", "phi"))
+    simple = re.sub(r"[^a-z0-9]", "", text)
+    return ALIASES.get(simple, simple)
 
 
 def cell_text(value):
-    """Excel gives numbers as float/int, empty cells as None. The field parsers want text."""
+    """Cells arrive as float/int (Excel), str (text files) or None. The field parsers want text."""
     if value is None:
         return ""
     if isinstance(value, float) and value.is_integer():
-        return str(int(value))                  # 3.0 -> "3"
-    return str(value).strip()
+        return str(int(value))                          # 3.0 -> "3"
+    text = str(value).strip()
+    return re.sub(r"^(-?\d+)[.,]0+$", r"\1", text)      # "3.0" and "3,0" written as text -> "3"
 
 
 def key(text):
     return cell_text(text).lower()
 
 
-def read_source(sheet):
-    values = {key(row[0]): cell_text(row[1]) if len(row) > 1 else "" for row in sheet.iter_rows(values_only=True) if row and row[0]}
+def read_source(rows):
+    values = {norm(row[0]): cell_text(row[1]) for row in rows if len(row) > 1 and row[0]}
     try:
-        phases, v_phase, freq = (float(values[key(label)].replace(",", ".")) for label in SOURCE_LABELS)
+        phases, v_phase, freq = (float(next(v for k, v in values.items() if k.startswith(prefix)).replace(",", "."))
+                                 for prefix in SOURCE_PREFIXES)
         phases = int(phases)
-    except KeyError as e:
-        raise ValueError(f"Feuille « {SOURCE_SHEET} » : paramètre manquant {e}") from None
+    except StopIteration:
+        raise ValueError(f"Feuille « {SOURCE_SHEET} » : paramètre manquant (attendus : {', '.join(SOURCE_LABELS)})") from None
     except ValueError:
         raise ValueError(f"Feuille « {SOURCE_SHEET} » : valeur non numérique") from None
     return Source(phases=phases, v_phase=v_phase, freq_hz=freq)
 
 
-def read_circuits(sheet):
-    rows = sheet.iter_rows(values_only=True)
-    header = [key(h) for h in next(rows, [])]
-    by_header = {f.header.lower(): f for f in FIELDS}
+def read_circuits(rows):
+    rows = iter(rows)
+    header = [norm(h) for h in next(rows, [])]
+    by_header = {norm(f.header): f for f in FIELDS}
     columns = {i: by_header[h] for i, h in enumerate(header) if h in by_header}
-    missing = [name for name in REQUIRED if name.lower() not in header]
+    missing = [name for name in REQUIRED if norm(name) not in header]
     if missing:
         raise ValueError(f"Feuille « {CIRCUITS_SHEET} » : colonne(s) manquante(s) : {', '.join(missing)}")
 
@@ -71,16 +89,22 @@ def read_circuits(sheet):
     return circuits
 
 
-def import_xlsx(path):
-    """-> (Source, list of Circuit, meta dict). Raises ValueError with a readable message on any problem."""
-    from openpyxl import load_workbook                  # imported here so JSON-only use does not need openpyxl
-    try:
-        wb = load_workbook(path, data_only=True, read_only=True)
-    except Exception as e:                              # not a zip, corrupted, wrong format...
-        raise ValueError(f"Fichier Excel illisible : {e}") from None
-    for name in (SOURCE_SHEET, CIRCUITS_SHEET):
-        if name not in wb.sheetnames:
-            raise ValueError(f"Feuille « {name} » introuvable (feuilles présentes : {', '.join(wb.sheetnames)})")
-    source = read_source(wb[SOURCE_SHEET])
-    circuits = read_circuits(wb[CIRCUITS_SHEET])
-    return source, circuits, {"name": f"Import Excel : {path}"}
+def find_sheet(sheets, name):
+    return next((rows for sheet_name, rows in sheets.items() if norm(sheet_name) == norm(name)), None)
+
+
+def import_installation(path):
+    """-> (Source or None, list of Circuit, meta dict). The source is None when the file does not give one.
+    Raises ValueError with a readable message on any problem."""
+    sheets = read_sheets(path)
+    circuits_rows = find_sheet(sheets, CIRCUITS_SHEET)
+    if circuits_rows is None and len(sheets) == 1:
+        circuits_rows = next(iter(sheets.values()))      # a file with one sheet: that is the circuits
+    if circuits_rows is None:
+        raise ValueError(f"Feuille « {CIRCUITS_SHEET} » introuvable (feuilles présentes : {', '.join(sheets) or 'aucune'})")
+    source_rows = find_sheet(sheets, SOURCE_SHEET)
+    source = read_source(source_rows) if source_rows else None
+    return source, read_circuits(circuits_rows), {"name": f"Import : {Path(path).name}"}
+
+
+import_xlsx = import_installation                      # the old name, still used by the tests and by earlier code

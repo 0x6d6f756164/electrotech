@@ -7,7 +7,8 @@ from pytest import approx
 from app.project import Project
 from engine.installation import PRESETS_DIR, Circuit, Source
 from engine.loads import power_from_s
-from ui.charts import BAD_COLOR, CHART_NAMES, draw_chart
+from ui import theme
+from ui.charts import CHART_NAMES, draw_chart
 
 
 def calculated(circuits=None, source=None):
@@ -53,7 +54,7 @@ def test_a_circuit_above_its_voltage_drop_limit_is_drawn_in_red():
     long_line = Circuit("trop long", "B", 1, power_from_s(8.5, 0.95), length_m=3000)
     p = calculated([long_line, Circuit("ok", "B", 1, power_from_s(1, 0.9))])
     colors = [tuple(round(x, 6) for x in b.get_facecolor()[:3]) for b in drawn("Chutes de tension", p).patches]
-    assert colors[0] == tuple(round(x, 6) for x in to_rgb(BAD_COLOR)) and colors[1] != colors[0]
+    assert colors[0] == tuple(round(x, 6) for x in to_rgb(theme.palette()['danger'])) and colors[1] != colors[0]
 
 
 def test_sections_chart_without_installed_sections_has_one_series():

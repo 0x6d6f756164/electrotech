@@ -3,10 +3,14 @@
 It never imports Qt. The View is any object that has the methods used below (see tests/test_controller.py,
 where a fake view stands in for the real window).
 """
+from copy import deepcopy
 from pathlib import Path
 
 from app.balance_summary import summary
+from app.comparison import ComparisonState, Slot
 from app.load_types import LOAD_TYPES, make_circuit
+from app.project import Project
+from app.scenarios import SCENARIOS
 from engine.balancing import apply_balance, balance_phases
 from engine.installation import PRESETS_DIR
 from report.excel import export_excel
@@ -19,6 +23,7 @@ class Controller:
     def __init__(self, project, view):
         self.project = project
         self.view = view
+        self.comparison = ComparisonState()                     # the two installations (A and B) of the "Comparaison" tab
 
     def start(self):
         self.view.set_circuits(self.project.circuits)
@@ -47,15 +52,14 @@ class Controller:
         self.sync_settings()
         try:
             self.project.save(path)
-        except OSError as e:
+        except (OSError, ValueError) as e:
             self.view.show_error(f"Impossible d'écrire {path}\n{e}")
             return
         self.view.show_status(f"Installation enregistrée dans {Path(path).name}")
 
     def export_results(self):
         """Save the current results as a PDF report or an Excel workbook (the file extension chooses)."""
-        if self.project.result is None:
-            self.view.show_status("Calculez d'abord (bouton Calculer), puis exportez les résultats.")
+        if not self.ensure_calculated():
             return
         path = self.view.ask_export_path()
         if not path:
@@ -65,11 +69,67 @@ class Controller:
             self.view.show_error("Format non reconnu : choisissez un fichier .pdf ou .xlsx")
             return
         try:
-            (export_pdf if suffix == ".pdf" else export_excel)(self.project, path)
+            (export_pdf if suffix == ".pdf" else export_excel)(self.project, path, self.comparison.comparison())
         except OSError as e:
             self.view.show_error(f"Impossible d'écrire {path}\n{e}")
             return
         self.view.show_status(f"Résultats exportés dans {Path(path).name}")
+
+    # ---- comparison of two installations (A = reference, B = compared)
+    def previous_surface(self, which):
+        slot = getattr(self.comparison, which.lower())
+        return slot.surface_m2 if slot else None
+
+    def refresh_comparison(self):
+        self.view.show_comparison(self.comparison.a, self.comparison.b, self.comparison.comparison())
+
+    def comparison_use_current(self, which):
+        """Take a snapshot of the installation as it is now (calculated first if needed) as side A or B."""
+        if not self.ensure_calculated():
+            return
+        p = self.project
+        self.comparison.set(which, Slot(deepcopy(p), p.meta.get("name", "Installation actuelle"), self.previous_surface(which)))
+        self.refresh_comparison()
+
+    def comparison_load_file(self, which):
+        """Open any installation file as side A or B and calculate it with the current settings."""
+        path = self.view.ask_open_path()
+        if not path:
+            return
+        self.sync_settings()
+        p = self.project
+        other = Project(source=deepcopy(p.source), target_cos=p.target_cos, step_kvar=p.step_kvar, defaults=p.defaults)
+        try:
+            other.load(path)                                    # a file with its own source or conditions replaces ours
+            other.calculate()
+        except (OSError, KeyError, ValueError) as e:
+            self.view.show_error(f"Impossible de comparer avec {path}\n{e}")
+            return
+        self.comparison.set(which, Slot(other, other.meta.get("name", Path(path).name), self.previous_surface(which)))
+        self.refresh_comparison()
+
+    def apply_scenario(self, key):
+        """B = a variant of A (balanced phases, aluminium cables...): "what changes if...?"."""
+        a = self.comparison.a
+        if a is None:
+            self.view.show_status("Choisissez d'abord l'installation de référence (A), puis un scénario pour B.")
+            return
+        label, change = SCENARIOS[key]
+        variant = deepcopy(a.project)
+        change(variant)
+        try:
+            variant.calculate()
+        except ValueError as e:
+            self.view.show_error(str(e))
+            return
+        self.comparison.set("B", Slot(variant, f"{a.name} — {label}", a.surface_m2))
+        self.refresh_comparison()
+
+    def set_surface(self, which, square_metres):
+        slot = getattr(self.comparison, which.lower())
+        if slot is not None:
+            slot.surface_m2 = square_metres if square_metres > 0 else None          # 0 = unknown
+            self.refresh_comparison()
 
     # ---- editing
     def add_circuit(self):
@@ -117,6 +177,20 @@ class Controller:
         self.view.show_status("Données modifiées : relancez le calcul.")
 
     # ---- calculation
+    def ensure_calculated(self):
+        """Make sure the results match the current inputs: calculate now if they are missing or out of date.
+        Used by the actions that need results (comparison, export), so the user never has to know the order of the steps."""
+        if self.project.result is not None:
+            return True
+        self.sync_settings()
+        try:
+            self.project.calculate()
+        except ValueError as e:
+            self.view.show_error(str(e))
+            return False
+        self.view.show_results(self.project, switch_tab=False)           # refresh the other tabs, but stay where the user is
+        return True
+
     def sync_settings(self):
         """Copy what is typed in the source form (type, voltage, frequency, target cos phi, bank step,
         ambient temperature, default installation method and insulation) into the project."""

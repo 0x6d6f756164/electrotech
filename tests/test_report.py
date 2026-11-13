@@ -85,13 +85,12 @@ def exporting_view():
     return controller, view
 
 
-def test_export_needs_results_first_and_cancel_does_nothing():
+def test_export_calculates_by_itself_and_cancel_does_nothing():
     controller, view = exporting_view()
-    controller.export_results()
-    assert "Calculez d'abord" in view.status[-1]
-    controller.calculate()
-    controller.export_results()                                        # dialog cancelled: path ""
-    assert not view.errors and "exportés" not in view.status[-1]
+    assert controller.project.result is None
+    controller.export_results()                                         # dialog cancelled: path ""
+    assert controller.project.result is not None and not view.errors      # the results were calculated for the export
+    assert "exportés" not in view.status[-1]
 
 
 def test_export_writes_pdf_and_excel_and_refuses_other_formats():
@@ -110,10 +109,13 @@ def test_export_writes_pdf_and_excel_and_refuses_other_formats():
         assert "Impossible d'écrire" in view.errors[-1]
 
 
-def test_results_that_are_out_of_date_cannot_be_exported():
+def test_results_that_are_out_of_date_are_recalculated_before_exporting():
     controller, view = exporting_view()
     controller.calculate()
+    controller.project.circuits[0].length_m = 90.0
     controller.inputs_changed()                                        # a cell was edited: results are stale
-    view.export_path = "unused.pdf"
-    controller.export_results()
-    assert "Calculez d'abord" in view.status[-1]
+    with tempfile.TemporaryDirectory() as d:
+        view.export_path = os.path.join(d, "r.pdf")
+        controller.export_results()
+        assert os.path.getsize(view.export_path) > 1000 and controller.project.result is not None
+    assert view.results[-1].rows[0].circuit.length_m == 90.0           # the export used the NEW values

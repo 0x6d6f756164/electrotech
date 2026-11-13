@@ -9,9 +9,10 @@ from openpyxl.utils import get_column_letter
 from app import tables
 from app.fields import FIELDS
 from engine.billing import SEASONS
+from ui import theme
 
-HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
-RED_FILL = PatternFill("solid", fgColor="F8D7DA")
+HEADER_FILL = PatternFill("solid", fgColor=theme.palette("clair")["header_bg"].lstrip("#"))
+RED_FILL = PatternFill("solid", fgColor=theme.palette("clair")["danger_bg"].lstrip("#"))
 NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
 
@@ -38,7 +39,7 @@ def write_table(ws, headers, rows, red_rows=(), first_row=1, widths=True):
     return first_row + len(rows) + 1
 
 
-def export_excel(project, path):
+def export_excel(project, path, comparison=None):
     result = project.result
     wb = Workbook()
 
@@ -74,4 +75,10 @@ def export_excel(project, path):
             row = write_table(ws, *tables.billing_table(result, season), first_row=row + 1) + 2
         ws.cell(row=row, column=1, value=tables.billing_text(result)).alignment = Alignment(wrap_text=True)
         ws.column_dimensions["A"].width = 52
+    if comparison is not None:
+        ws = wb.create_sheet("Comparaison")
+        ws["A1"], ws["B1"] = "A", comparison.a.name
+        ws["A2"], ws["B2"] = "B", comparison.b.name
+        headers, rows, verdicts = tables.comparison_table(comparison)
+        write_table(ws, headers, rows, red_rows=[i for i, v in enumerate(verdicts) if v == "worse"], first_row=4)
     wb.save(path)
