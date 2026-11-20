@@ -1,13 +1,17 @@
 {
- "_STATUS": "PLACEHOLDER VALUES - structure follows the Moroccan MV tariff (fixed premium on subscribed power + a price per kWh for each time slot, winter/summer hours, 14 % VAT). The numbers are ROUGH, taken from a public distributor price list, and must be replaced by the official grid (sheets 'Tarif MT' and 'Tranches' of the data workbook).",
- "name": "Moyenne tension (valeurs provisoires)",
- "vat_pct": 14.0,
- "fixed_premium_dh_per_kw_month": 38.0,
- "fixed_fee_dh_month": 0.0,
- "subscribed_kw": null,
+ "_STATUS": "VERIFIED - imported from donnees_poste_225_22kV.xlsx on 20261119",
+ "name": "Tarif MT",
+ "date": "2025-01-10 00:00:00",
+ "source": "",
+ "vat_pct": 16.0,
+ "fixed_premium_dh_per_kw_month": 39.0,
+ "fixed_fee_dh_month": 200.0,
+ "subscribed_kw": 40.0,
  "reactive": {
   "cos_phi_threshold": 0.8,
-  "price_dh_per_kvarh": 0.2
+  "price_dh_per_kvarh": null,
+  "penalty_pct_per_0_01": 2.0,
+  "rule_text": "Pénalité de 2 % par 0,01 de cos(φ)<0,8"
  },
  "slots": [
   {
@@ -15,42 +19,42 @@
    "season": "hiver",
    "start": 22,
    "end": 7,
-   "price": 0.66
-  },
-  {
-   "slot": "pleines",
-   "season": "hiver",
-   "start": 7,
-   "end": 17,
-   "price": 0.94
-  },
-  {
-   "slot": "pointe",
-   "season": "hiver",
-   "start": 17,
-   "end": 22,
-   "price": 1.31
+   "price": 0.73
   },
   {
    "slot": "creuses",
    "season": "été",
    "start": 23,
    "end": 7,
-   "price": 0.66
+   "price": 0.73
+  },
+  {
+   "slot": "pleines",
+   "season": "hiver",
+   "start": 7,
+   "end": 17,
+   "price": 1.02
   },
   {
    "slot": "pleines",
    "season": "été",
    "start": 7,
    "end": 18,
-   "price": 0.94
+   "price": 1.02
+  },
+  {
+   "slot": "pointe",
+   "season": "hiver",
+   "start": 17,
+   "end": 22,
+   "price": 1.45
   },
   {
    "slot": "pointe",
    "season": "été",
    "start": 18,
    "end": 23,
-   "price": 1.31
+   "price": 1.45
   }
  ]
 }

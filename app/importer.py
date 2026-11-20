@@ -1,10 +1,10 @@
-"""Read an installation (source + circuits) from a spreadsheet or a text file: Excel, LibreOffice, old Excel, CSV...
+"""Lit une installation (source et circuits) depuis un tableur ou un fichier texte : Excel, LibreOffice, ancien Excel, CSV...
 
-Sheet "Source"   : two columns, parameter | value                              (optional: without it the current source is kept)
-Sheet "Circuits" : one header row + one row per circuit. Columns are found BY NAME (order does not matter, accents, capitals
-                   and spaces do not matter either), with the same headers as the table in the application (app/fields.py).
-A file with a single sheet (every CSV) is taken as the circuits sheet.
-Every cell is parsed by the same code as the GUI table, so every format and the screen accept exactly the same values.
+Feuille « Source »   : deux colonnes, paramètre | valeur 
+Feuille « Circuits » : une ligne d'en-tête suivie d'une ligne par circuit. Les colonnes sont repérées par leur nom
+                       (sans tenir compte de l'ordre, des accents, des majuscules ni des espaces), avec les mêmes
+                       intitulés que le tableau de l'application.
+Un fichier ne contenant qu'une seule feuille (comme tout fichier CSV) est traité comme la feuille des circuits.
 """
 import re
 import unicodedata
@@ -16,7 +16,7 @@ from engine.installation import Circuit, Source
 from engine.loads import power_from_s
 
 SOURCE_SHEET, CIRCUITS_SHEET = "Source", "Circuits"
-SOURCE_LABELS = ("Type de source (1 = mono, 3 = tri)", "Tension simple (V)", "Fréquence (Hz)")   # also used by tools/make_template.py
+SOURCE_LABELS = ("Type de source (1 = mono, 3 = tri)", "Tension simple (V)", "Fréquence (Hz)")
 SOURCE_PREFIXES = ("typedesource", "tensionsimple", "frequence")
 REQUIRED = ["Circuit", "Phases", "S (kVA)", "cos φ"]
 ALIASES = {"nom": "circuit", "name": "circuit", "board": "tableau", "kva": "skva", "s": "skva", "cos": "cosphi",
@@ -24,27 +24,30 @@ ALIASES = {"nom": "circuit", "name": "circuit", "board": "tableau", "kva": "skva
 
 
 def norm(text):
-    """'S (kVA)', 's(kva)' and 'S kVA' are the same header: lower case, no accents, no spaces or punctuation."""
+    """Normalise un libellé en supprimant majuscules, accents, espaces et ponctuation, puis applique les synonymes."""
     text = unicodedata.normalize("NFKD", str(text).lower().replace("φ", "phi"))
     simple = re.sub(r"[^a-z0-9]", "", text)
     return ALIASES.get(simple, simple)
 
 
 def cell_text(value):
-    """Cells arrive as float/int (Excel), str (text files) or None. The field parsers want text."""
+    """Convertit le contenu brut d'une cellule (nombre Excel, texte ou vide) en chaîne propre pour les parseurs."""
     if value is None:
         return ""
+    # Supprime le « .0 » ajouté par Excel sur les nombres entiers.
     if isinstance(value, float) and value.is_integer():
-        return str(int(value))                          # 3.0 -> "3"
+        return str(int(value))
     text = str(value).strip()
-    return re.sub(r"^(-?\d+)[.,]0+$", r"\1", text)      # "3.0" and "3,0" written as text -> "3"
+    return re.sub(r"^(-?\d+)[.,]0+$", r"\1", text)
 
 
 def key(text):
+    # Prépare le texte d'une cellule pour une comparaison insensible à la casse.
     return cell_text(text).lower()
 
 
 def read_source(rows):
+    # Extrait le type de source, la tension simple et la fréquence depuis le tableau paramètre/valeur.
     values = {norm(row[0]): cell_text(row[1]) for row in rows if len(row) > 1 and row[0]}
     try:
         phases, v_phase, freq = (float(next(v for k, v in values.items() if k.startswith(prefix)).replace(",", "."))
@@ -58,6 +61,7 @@ def read_source(rows):
 
 
 def read_circuits(rows):
+    # Repère les colonnes reconnues dans la ligne d'en-tête et vérifie que les colonnes obligatoires sont présentes.
     rows = iter(rows)
     header = [norm(h) for h in next(rows, [])]
     by_header = {norm(f.header): f for f in FIELDS}
@@ -68,17 +72,19 @@ def read_circuits(rows):
 
     circuits = []
     for line, row in enumerate(rows, start=2):
+        # Ignore les lignes vides ainsi que la ligne d'exemple fournie dans les modèles.
         if all(v is None or cell_text(v) == "" for v in row):
-            continue                                     # blank line
+            continue
         if key(row[0]).startswith("exemple"):
-            continue                                     # the example row of the template
+            continue
+        # Crée un circuit avec des valeurs par défaut puis remplit chaque colonne renseignée.
         c = Circuit("?", "Principal", 1, power_from_s(1.0, 0.9))
         for i, field in columns.items():
             text = cell_text(row[i]) if i < len(row) else ""
             if text == "":
                 if field.header in REQUIRED:
                     raise ValueError(f"Feuille « {CIRCUITS_SHEET} », ligne {line} : « {field.header} » est vide")
-                continue                                 # optional cell left empty: keep the default
+                continue
             try:
                 field.set(c, text)
             except ValueError as e:
@@ -90,21 +96,19 @@ def read_circuits(rows):
 
 
 def find_sheet(sheets, name):
+    # Recherche une feuille par son nom sans tenir compte des accents, espaces ou majuscules.
     return next((rows for sheet_name, rows in sheets.items() if norm(sheet_name) == norm(name)), None)
 
 
 def import_installation(path):
-    """-> (Source or None, list of Circuit, meta dict). The source is None when the file does not give one.
-    Raises ValueError with a readable message on any problem."""
+    """Lit le fichier et retourne (Source ou None, liste de Circuit, métadonnées), ou lève ValueError avec un message clair."""
     sheets = read_sheets(path)
     circuits_rows = find_sheet(sheets, CIRCUITS_SHEET)
+    # Utilise directement l'unique feuille disponible si le fichier n'en contient qu'une (cas des CSV).
     if circuits_rows is None and len(sheets) == 1:
-        circuits_rows = next(iter(sheets.values()))      # a file with one sheet: that is the circuits
+        circuits_rows = next(iter(sheets.values()))
     if circuits_rows is None:
         raise ValueError(f"Feuille « {CIRCUITS_SHEET} » introuvable (feuilles présentes : {', '.join(sheets) or 'aucune'})")
     source_rows = find_sheet(sheets, SOURCE_SHEET)
     source = read_source(source_rows) if source_rows else None
     return source, read_circuits(circuits_rows), {"name": f"Import : {Path(path).name}"}
-
-
-import_xlsx = import_installation                      # the old name, still used by the tests and by earlier code

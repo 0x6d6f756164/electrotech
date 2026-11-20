@@ -1,15 +1,14 @@
 """The look of the application: ONE place for every color, the Qt stylesheet and the chart style (no Qt import).
 
 Two themes: "clair" and "sombre". The window, the charts, the phasor diagrams, the PDF report and the Excel export all
-read their colors here, so changing a color is one edit. tests/test_theme.py checks the contrast of every text/background
-pair (WCAG: 4.5 for text, 3 for chart lines and bars).
+read their colors here, so changing a color is one edit. Contrast targets (WCAG): 4.5 for text, 3 for chart lines and bars.
 """
 from contextlib import contextmanager
 from pathlib import Path
 
 from cycler import cycler
 
-ICON_DIR = Path(__file__).resolve().parent / "icons"      # arrow images (tools/make_icons.py), one per theme
+ICON_DIR = Path(__file__).resolve().parent / "icons"      # arrow images one per theme
 
 FONT_FAMILY = '"Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif'
 

@@ -1,7 +1,5 @@
-"""Everything the user reads to learn the application: the in-app guide (tab "Aide"), the tooltips and the step-by-step
-hint of the comparison tab. Pure Python, no Qt. Lists (file formats, scenarios, load types, columns...) are taken from the
-code itself, so the guide cannot get out of date; tests/test_help.py also checks it mentions every tab and every column.
-"""
+"""Tout ce que lit l'utilisateur pour comprendre l'application : le guide intégré (onglet « Aide »), les info-bulles
+et l'indication étape par étape de l'onglet Comparaison. """
 from html import escape as _escape
 
 from app.fields import FIELDS
@@ -10,8 +8,10 @@ from app.readers import EXTENSIONS
 from app.scenarios import SCENARIOS
 from engine.billing import PROFILES
 
+
 def escape(text):
-    return _escape(text, quote=False)                    # apostrophes and quotes are fine in Qt rich text; only < > & must be escaped
+    # Protège uniquement <, > et & pour le texte riche Qt tout en laissant apostrophes et guillemets lisibles.
+    return _escape(text, quote=False)
 
 
 FIELD_HELP = {
@@ -23,7 +23,10 @@ FIELD_HELP = {
     "Phase": "L1, L2 ou L3 : phase d'un circuit monophasé (sans effet pour un circuit triphasé).",
     "Longueur (m)": "Longueur du câble entre la source et la charge.",
     "Matériau": "Cu (cuivre) ou Al (aluminium).",
-    "Chute max (%)": "Limite de chute de tension du circuit (3 % pour l'éclairage, 5 % pour les autres usages par défaut).",
+    "Chute max (%)": "Limite de chute de tension du circuit, de la source jusqu'au récepteur (valeurs par défaut dans les hypothèses : éclairage et autres usages).",
+    "Chute amont (%)": "Chute de tension déjà consommée entre la source et le tableau qui alimente ce circuit (transformateur, câble principal, tableau amont). Elle s'ajoute à la chute du circuit avant la comparaison avec la limite. 0 si on ne la connaît pas.",
+    "Section mini (mm²)": "Plus petite section autorisée pour ce circuit : 1,5 mm² pour l'éclairage, 2,5 mm² pour la force (NF C 15-100). Le programme ne descend jamais en dessous.",
+    "Température (°C)": "Température ambiante propre à ce circuit. Vide = la température par défaut de l'installation.",
     "Heures/mois": "Durée de fonctionnement par mois : sert au calcul de la facture.",
     "Profil horaire": "À quelles heures de la journée le circuit fonctionne (voir plus bas).",
     "Facteur de charge": "Part de la puissance nominale réellement appelée, entre 0 et 1 : sert à la facture.",
@@ -56,6 +59,7 @@ TOOLTIPS = {
     "useCurrentBButton": "Prend l'installation de l'onglet Installation comme installation comparée B (elle est calculée automatiquement si besoin).",
     "loadFileAButton": "Ouvre un fichier d'installation (JSON, Excel, LibreOffice, CSV…) comme référence A.",
     "loadFileBButton": "Ouvre un fichier d'installation (JSON, Excel, LibreOffice, CSV…) comme installation comparée B.",
+    "scenarioValueSpin": "Valeur du scénario choisi (par exemple le nombre de degrés ajoutés à la température ambiante).",
     "scenarioCombo": "Variante de l'installation A à comparer : phases équilibrées, aluminium, température, compensation…",
     "applyScenarioButton": "Crée B en appliquant le scénario choisi à une copie de A (A doit être choisie d'abord).",
     "surfaceASpin": SURFACE_HELP,
@@ -71,39 +75,48 @@ TOOLTIPS = {
 
 
 def comparison_hint(slot_a, slot_b):
-    """The sentence shown at the top of the comparison tab: it tells the user the next step."""
+    """Formule affichée en haut de l'onglet Comparaison pour guider l'utilisateur vers l'étape suivante."""
+    # Invite d'abord à choisir l'installation de référence A lorsque les deux emplacements sont vides.
     if slot_a is None and slot_b is None:
         return ("Étape 1 sur 3 : choisissez l'installation de référence (A). « Installation actuelle » prend celle de l'onglet Installation "
                 "(elle est calculée automatiquement), « Fichier… » en ouvre une autre.")
+    # Rappelle de définir A si seul B a été renseigné.
     if slot_a is None:
         return "Choisissez aussi la référence A : « Installation actuelle » ou « Fichier… »."
+    # Guide vers le choix de l'installation comparée B une fois A définie.
     if slot_b is None:
         return ("Étape 2 sur 3 : choisissez B, l'installation à comparer à A : « Fichier… », « Installation actuelle », "
                 "ou un scénario (liste déroulante puis « Scénario → B ») qui modifie une copie de A.")
+    # Explique la lecture du tableau comparatif et signale si la surface manque pour les ratios au m².
     text = "Étape 3 sur 3 : lisez le tableau. Vert = B est meilleur que A, rouge = moins bon, sans couleur = simple information."
     if not slot_a.surface_m2 or not slot_b.surface_m2:
         text += " Renseignez la surface (m²) de A et de B pour voir aussi les valeurs par m²."
     return text
 
 
-# ---------------------------------------------------------------- the guide
+# ---------------------------------------------------------------- le guide
 def profile_text(hours):
+    # Formate une plage horaire sous forme lisible en français.
     if len(hours) == 24:
         return "toute la journée"
     return f"{hours[0]}h à {(hours[-1] + 1) % 24}h"
 
 
 def li(items):
+    # Enveloppe une liste d'éléments dans une liste HTML non ordonnée.
     return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
 
 
 def help_sections():
-    """[(anchor, title, html body)] in reading order."""
-    scenarios = li(f"<b>{escape(label)}</b>" for label, _ in SCENARIOS.values())
+    """Retourne les sections du guide [(ancre, titre, contenu_html)] dans l'ordre de lecture."""
+    # Construit dynamiquement les listes à partir des structures de données du projet.
+    scenarios = li(f"<b>{escape(label)}</b>" for label in (s.label.format(v='…') for s in SCENARIOS.values()))
     types = li(f"<b>{escape(t.label)}</b>" for t in LOAD_TYPES)
     columns = li(f"<b>{escape(f.header)}</b> : {escape(FIELD_HELP[f.header])}" for f in FIELDS)
     profiles = li(f"<b>{name}</b> : {profile_text(hours)}" for name, hours in PROFILES.items())
     formats = ", ".join(["<b>.json</b>"] + [f"<b>{e}</b>" for e in EXTENSIONS])
+
+    # Assemble les sections thématiques du guide utilisateur.
     return [
         ("demarrage", "Démarrage rapide", li([
             "Au lancement, l'installation d'exemple (un data center) est déjà chargée : vous pouvez tout essayer tout de suite.",
@@ -131,14 +144,12 @@ def help_sections():
         ("charges", "Ajouter une charge par type", "<p>Le bouton <b>Ajouter une charge…</b> demande les données de la plaque signalétique et "
          "crée le circuit. Types disponibles :</p>" + types +
          "<p>Pour un moteur, le couplage étoile ou triangle est déduit de la tension des enroulements et de celle du réseau ; "
-         "une tension incompatible est refusée avec une explication. Les valeurs par défaut marquées « provisoires » viennent des hypothèses "
-         "de l'équipe analyse.</p>"),
+         "une tension incompatible est refusée avec une explication. Les valeurs par défaut viennent des hypothèses "
+         "de l'équipe analyse (data/assumptions.json).</p>"),
         ("resultats", "Lire les résultats", li([
             "<b>Section</b> : la plus petite section qui respecte à la fois la capacité du câble (après correction de température et de "
             "groupement) et la limite de chute de tension. La colonne « Section imposée par » dit laquelle des deux a décidé.",
             "<b>Installée</b> : la section réelle de votre installation, si vous l'avez saisie, pour la comparer au calcul.",
-            "<b>Tables « provisoires »</b> : tant que les tables de câbles et le tarif sont des valeurs de départ, les résultats sont signalés "
-            "ainsi et ne doivent pas servir pour une installation réelle.",
             "<b>Facture indisponible</b> : généralement des heures de fonctionnement impossibles pour le profil choisi ; le message "
             "indique le circuit concerné. Le reste du calcul fonctionne quand même."])),
         ("equilibrage", "Équilibrer les phases", "<p>Les circuits monophasés mal répartis entre L1, L2 et L3 font circuler du courant "
@@ -177,9 +188,10 @@ def help_sections():
 
 
 def help_html(palette):
-    """The whole guide as Qt rich text, colored for the given theme palette."""
+    """Produit l'intégralité du guide au format texte riche Qt selon la palette du thème actif."""
     heading = f'style="color:{palette["accent"]}"'
     sections = help_sections()
+    # Génère le sommaire et le corps HTML avec des ancres internes.
     toc = " · ".join(f'<a href="#{anchor}">{escape(title)}</a>' for anchor, title, _ in sections)
     body = "".join(f'<a name="{anchor}"></a><h2 {heading}>{escape(title)}</h2>{content}' for anchor, title, content in sections)
     return (f'<h1 {heading}>Guide d\'utilisation</h1>'

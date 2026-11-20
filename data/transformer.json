@@ -1,6 +1,10 @@
 {
- "_STATUS": "PLACEHOLDER VALUES - null = estimated by the program (smallest standard size that covers the peak load; P0 = 2.5 W per kVA, Pcc = 12 W per kVA). Replace with the nameplate / manufacturer data (sheet 'Transformateur').",
- "s_nominal_kva": null,
- "p0_w": null,
- "pcc_w": null
+ "_STATUS": "VERIFIED - imported from donnees_poste_225_22kV.xlsx on 20261119",
+ "s_nominal_kva": 50.0,
+ "p0_w": 190.0,
+ "pcc_w": 900.0,
+ "u1_v": 22000.0,
+ "u2_v": 400.0,
+ "ucc_pct": 4.0,
+ "origin": "Hypothèse de dimensionnement (données non présentes sur les fiches)"
 }

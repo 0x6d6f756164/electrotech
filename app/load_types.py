@@ -1,8 +1,7 @@
-"""The load types of the "add a load" dialog, and how each one becomes a Circuit.
+"""Types de charges de la boîte de dialogue « Ajouter une charge », et conversion de chacun en objet Circuit.
 
-Each type = a list of nameplate parameters + ONE function that turns them into (P kW, cos phi, phases, note).
-The dialog builds its form from this list, so adding a load type means adding one entry here.
-No Qt in this file: it is tested directly (tests/test_load_types.py).
+Chaque type associe une liste de paramètres de plaque signalétique à une fonction qui produit (P kW, cos phi, phases, note).
+La boîte de dialogue génère son formulaire à partir de cette liste, ce qui permet d'ajouter un type en une entrée.
 """
 from dataclasses import dataclass
 from math import sqrt
@@ -14,7 +13,8 @@ from engine.billing import PROFILE_NAMES
 from engine.installation import Circuit
 from engine.loads import lamp, misc, motor, power_from_p, socket
 
-TOLERANCE = 0.10        # a winding voltage within 10 % of the network voltage counts as "matching"
+# Tolérance relative acceptée entre la tension d'enroulement et la tension du réseau.
+TOLERANCE = 0.10
 
 
 @dataclass(frozen=True)
@@ -28,21 +28,23 @@ class Param:
 class LoadType:
     key: str
     label: str
-    hint: str                       # what to read on the nameplate / what is provisional
-    params: tuple                   # of Param
-    unit: Callable                  # (values, source) -> (p_kw of ONE unit, cos_phi, phases, note)
-    fixed_phases: Optional[int]     # 1 or 3, or None when the user chooses (misc)
-    default_drop: float = A["drop_other_pct"]       # % : 3 for lighting, 5 for other uses (from the assumptions)
+    hint: str                       # Indications de lecture de plaque ou précision sur le caractère provisoire
+    params: tuple                   # Tuple de Param propres au type de charge
+    unit: Callable                  # Calcule (p_kw d'une unité, cos_phi, phases, note) à partir des valeurs et de la source
+    fixed_phases: Optional[int]     # 1 ou 3 si fixe, ou None lorsque l'utilisateur choisit le nombre de phases
+    default_drop: float = A["drop_other_pct"]       # Chute de tension limite par défaut (%) selon les hypothèses
+    min_section: float = 2.5                        # Section minimale autorisée (mm²) selon l'usage
 
 
-# ---------------------------------------------------------------- parsing helpers
+# ---------------------------------------------------------------- aides d'analyse des champs
 COMMON_LABELS = {"profile": "Profil horaire", "load_factor": "Facteur de charge", "count": "Nombre d'unités", "length": "Longueur du câble (m)", "hours": "Heures de fonctionnement par mois",
                  "max_drop": "Chute de tension max (%)", "phase": "Phase", "material": "Matériau"}
-LABELS = dict(COMMON_LABELS)        # completed below with every Param label
+# Complété ensuite avec les libellés de chaque paramètre spécifique.
+LABELS = dict(COMMON_LABELS)
 
 
 def read(values, key, parse=number):
-    """Parse values[key]; the error message starts with the field's label so the user knows where to look."""
+    """Lit et valide values[key] en préfixant l'erreur par le libellé du champ concerné."""
     try:
         return parse(values[key])
     except ValueError as e:
@@ -50,10 +52,12 @@ def read(values, key, parse=number):
 
 
 def pos_number(text):
+    # Convertit le texte en nombre strictement positif.
     return positive(number(text))
 
 
 def cos_value(text):
+    # Vérifie que le facteur de puissance est compris entre 0 (exclu) et 1.
     c = number(text)
     if not 0 < c <= 1:
         raise ValueError("doit être compris entre 0 (exclu) et 1")
@@ -61,7 +65,7 @@ def cos_value(text):
 
 
 def efficiency(text):
-    """Accepts 90 (percent) or 0.9 (fraction)."""
+    """Convertit un rendement saisi en pourcentage (ex. 90) ou en fraction (ex. 0,9) et vérifie sa plage."""
     value = number(text)
     eta = value / 100 if value > 1 else value
     if not 0.3 <= eta <= 1:
@@ -69,16 +73,17 @@ def efficiency(text):
     return eta
 
 
-# ---------------------------------------------------------------- motors: stator winding vs network voltage
+# ---------------------------------------------------------------- moteurs : tension d'enroulement vs tension réseau
 def close(a, b):
+    # Vérifie si deux tensions sont suffisamment proches dans la limite de tolérance.
     return abs(a - b) <= TOLERANCE * b
 
 
 def winding_connection(u_winding, phases, source):
-    """Which connection makes the motor winding see its rated voltage on THIS network? Raises if none does.
+    """Détermine le couplage adapté au réseau et à la tension d'enroulement, ou lève une erreur si incompatible.
 
-    three-phase: winding rated = line voltage -> delta ; winding rated = line voltage / sqrt(3) -> star
-    single-phase: winding rated = phase voltage
+    En triphasé : tension d'enroulement ≈ tension composée -> triangle ; ≈ tension composée / sqrt(3) -> étoile.
+    En monophasé : tension d'enroulement ≈ tension simple.
     """
     if phases == 1:
         if not close(u_winding, source.v_phase):
@@ -93,29 +98,34 @@ def winding_connection(u_winding, phases, source):
 
 
 def motor_unit(phases):
+    # Construit la fonction de calcul unitaire pour un moteur monophasé ou triphasé.
     def unit(v, source):
         p_mech = read(v, "p_mech", pos_number)
         eta = read(v, "eta", efficiency)
         cos_phi = read(v, "cos_phi", cos_value)
         note = winding_connection(read(v, "u_winding", pos_number), phases, source)
-        p_kw, cos_phi = motor(p_mech, eta, cos_phi)             # electrical power = mechanical power / efficiency
+        # Calcule la puissance active absorbée à partir de la puissance mécanique utile et du rendement.
+        p_kw, cos_phi = motor(p_mech, eta, cos_phi)
         return p_kw, cos_phi, phases, note
     return unit
 
 
 def lamp_unit(v, source):
+    # Calcule la puissance active et le cos φ d'une lampe à partir de sa puissance en watts.
     p_kw, cos_phi = lamp(read(v, "p_w", pos_number), read(v, "cos_phi", cos_value))
     return p_kw, cos_phi, 1, ""
 
 
 def socket_unit(v, source):
+    # Calcule la puissance active d'une prise à partir de son courant assigné, de la tension simple et du facteur d'utilisation.
     cos_phi = read(v, "cos_phi", cos_value)
-    s_kva = read(v, "i_a", pos_number) * source.v_phase / 1000          # one socket at its rated current
+    s_kva = read(v, "i_a", pos_number) * source.v_phase / 1000
     p_kw, cos_phi = socket(s_kva * cos_phi, cos_phi, read(v, "ku", share))
     return p_kw, cos_phi, 1, ""
 
 
 def misc_unit(v, source):
+    # Calcule une charge générique définie directement par sa puissance active, son cos φ et son nombre de phases.
     p_kw, cos_phi = misc(read(v, "p_kw", pos_number), read(v, "cos_phi", cos_value))
     return p_kw, cos_phi, read(v, "phases", lambda t: int(choice(t, ["1", "3"]))), ""
 
@@ -125,6 +135,7 @@ MOTOR_HINT = ("Lire la plaque signalétique : puissance utile (mécanique), rend
 PROVISIONAL = "Valeur par défaut PROVISOIRE : à remplacer par l'hypothèse retenue par l'équipe analyse." if A["provisional"] else \
     "Valeur par défaut issue des hypothèses de l'équipe analyse."
 
+# Catalogue des types de charges proposés dans la boîte de dialogue d'ajout.
 LOAD_TYPES = (
     LoadType("motor3", "Moteur triphasé", MOTOR_HINT, (
         Param("p_mech", "Puissance nominale mécanique (kW)", "7.5"), Param("eta", "Rendement η (% ou 0 à 1)", "90"),
@@ -136,10 +147,10 @@ LOAD_TYPES = (
         motor_unit(1), 1),
     LoadType("led", "Lampe LED", "cos φ du driver : " + PROVISIONAL, (
         Param("p_w", "Puissance par lampe (W)", "10"), Param("cos_phi", "cos φ", f"{A['cos_led']:g}")),
-        lamp_unit, 1, default_drop=A["drop_lighting_pct"]),
+        lamp_unit, 1, default_drop=A["drop_lighting_pct"], min_section=1.5),
     LoadType("lamp", "Lampe classique (incandescence, halogène)", "cos φ = 1 pour une charge purement résistive.", (
         Param("p_w", "Puissance par lampe (W)", "60"), Param("cos_phi", "cos φ", f"{A['cos_lamp']:g}")),
-        lamp_unit, 1, default_drop=A["drop_lighting_pct"]),
+        lamp_unit, 1, default_drop=A["drop_lighting_pct"], min_section=1.5),
     LoadType("socket", "Prise de courant", "Le facteur d'utilisation Ku tient compte du fait que toutes les prises ne servent pas en même temps. " + PROVISIONAL, (
         Param("i_a", "Courant assigné par prise (A)", "16"), Param("cos_phi", "cos φ", f"{A['cos_socket']:g}"),
         Param("ku", "Facteur d'utilisation Ku (0 à 1)", f"{A['ku_socket']:g}")),
@@ -148,23 +159,27 @@ LOAD_TYPES = (
         Param("p_kw", "Puissance active (kW)", "1"), Param("cos_phi", "cos φ", "0.9"), Param("phases", "Phases (1 ou 3)", "1")),
         misc_unit, None),
 )
+# Indexe les types de charges par clé et complète le dictionnaire des libellés de champs.
 BY_KEY = {t.key: t for t in LOAD_TYPES}
 LABELS.update({p.key: p.label for t in LOAD_TYPES for p in t.params})
 
 
 def make_circuit(type_key, values, source):
-    """values = the dialog's text fields (dict key -> text). Returns a Circuit or raises ValueError(readable message)."""
+    """Construit un Circuit à partir des champs saisis (dict clé -> texte) ou lève ValueError avec un message clair."""
     t = BY_KEY[type_key]
-    values = {"profile": "24h", "load_factor": "1", **values}          # optional in the dialog
+    # Applique des valeurs par défaut pour les champs facultatifs non fournis par la boîte de dialogue.
+    values = {"profile": "24h", "load_factor": "1", **values}
     count = read(values, "count", whole_number)
     p_kw, cos_phi, phases, note = t.unit(values, source)
+    # Refuse d'affecter une charge triphasée à une alimentation monophasée.
     if phases == 3 and source.phases == 1:
         raise ValueError("Une charge triphasée ne peut pas être alimentée par une source monophasée")
     return Circuit(
         name=values.get("name", "").strip() or t.label,
         board=values.get("board", "").strip() or "Principal",
         phases=phases,
-        power=power_from_p(p_kw, cos_phi) * count,                       # count identical units
+        # Multiplie la puissance d'une unité par le nombre d'unités identiques.
+        power=power_from_p(p_kw, cos_phi) * count,
         phase=read(values, "phase", lambda x: choice(x, ["L1", "L2", "L3"])),
         length_m=read(values, "length", pos_number),
         material=read(values, "material", lambda x: choice(x, ["Cu", "Al"])).lower(),
@@ -172,4 +187,5 @@ def make_circuit(type_key, values, source):
         hours_per_month=read(values, "hours", lambda x: non_negative(number(x))),
         profile=read(values, "profile", lambda x: choice(x, PROFILE_NAMES)),
         load_factor=read(values, "load_factor", share),
+        min_section_mm2=t.min_section,
         note=note)

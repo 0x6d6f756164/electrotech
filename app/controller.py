@@ -1,7 +1,4 @@
-"""The controller: reacts to what the user does, changes the Project, tells the View what to show.
-
-It never imports Qt. The View is any object that has the methods used below (see tests/test_controller.py,
-where a fake view stands in for the real window).
+"""Le contrôleur : réagit aux actions de l'utilisateur, met à jour le projet et indique à la vue quoi afficher.
 """
 from copy import deepcopy
 from pathlib import Path
@@ -12,33 +9,34 @@ from app.load_types import LOAD_TYPES, make_circuit
 from app.project import Project
 from app.scenarios import SCENARIOS
 from engine.balancing import apply_balance, balance_phases
-from engine.installation import PRESETS_DIR
 from report.excel import export_excel
 from report.pdf import export_pdf
-
-DEFAULT_FILE = PRESETS_DIR / "data_center.json"
 
 
 class Controller:
     def __init__(self, project, view):
+        # Associe le projet actif, la vue et l'état de comparaison (installations A et B).
         self.project = project
         self.view = view
-        self.comparison = ComparisonState()                     # the two installations (A and B) of the "Comparaison" tab
+        self.comparison = ComparisonState()
 
     def start(self):
+        # Initialise la liste des circuits et affiche les paramètres de départ dans la vue.
         self.view.set_circuits(self.project.circuits)
-        self.load(DEFAULT_FILE)                                  # open on the prototype data, not an empty screen
+        self.view.show_settings(self.project.source, self.project.target_cos, self.project.step_kvar, self.project.defaults)
 
-    # ---- files
+    # ---- fichiers
     def open_file(self):
+        # Demande un chemin d'ouverture à la vue et charge le fichier si un chemin est choisi.
         path = self.view.ask_open_path()
         if path:
             self.load(path)
 
     def load(self, path):
+        # Charge le fichier projet et rafraîchit l'affichage, ou signale une erreur de lecture.
         try:
             self.project.load(path)
-        except (OSError, KeyError, ValueError) as e:            # missing file, missing JSON key, bad JSON/values
+        except (OSError, KeyError, TypeError, ValueError) as e:
             self.view.show_error(f"Impossible de lire {path}\n{e}")
             return
         self.view.show_settings(self.project.source, self.project.target_cos, self.project.step_kvar, self.project.defaults)
@@ -46,6 +44,7 @@ class Controller:
         self.view.show_status(f"{len(self.project.circuits)} circuits chargés depuis {Path(path).name}")
 
     def save_file(self):
+        # Synchronise les paramètres saisis puis enregistre l'installation sur le disque.
         path = self.view.ask_save_path()
         if not path:
             return
@@ -58,41 +57,47 @@ class Controller:
         self.view.show_status(f"Installation enregistrée dans {Path(path).name}")
 
     def export_results(self):
-        """Save the current results as a PDF report or an Excel workbook (the file extension chooses)."""
+        """Enregistre les résultats courants en rapport PDF ou classeur Excel selon l'extension choisie."""
+        # Calcule d'abord les résultats si ce n'est pas déjà fait.
         if not self.ensure_calculated():
             return
         path = self.view.ask_export_path()
         if not path:
             return
         suffix = Path(path).suffix.lower()
+        # Vérifie que l'extension correspond à un format d'export pris en charge.
         if suffix not in (".pdf", ".xlsx"):
             self.view.show_error("Format non reconnu : choisissez un fichier .pdf ou .xlsx")
             return
         try:
+            # Exporte vers PDF ou Excel en incluant la comparaison active si elle existe.
             (export_pdf if suffix == ".pdf" else export_excel)(self.project, path, self.comparison.comparison())
         except OSError as e:
             self.view.show_error(f"Impossible d'écrire {path}\n{e}")
             return
         self.view.show_status(f"Résultats exportés dans {Path(path).name}")
 
-    # ---- comparison of two installations (A = reference, B = compared)
+    # ---- comparaison de deux installations (A = référence, B = comparée)
     def previous_surface(self, which):
+        # Conserve la surface déjà saisie pour le côté A ou B lorsqu'on remplace son projet.
         slot = getattr(self.comparison, which.lower())
         return slot.surface_m2 if slot else None
 
     def refresh_comparison(self):
+        # Met à jour l'affichage de la comparaison avec les deux côtés et les écarts calculés.
         self.view.show_comparison(self.comparison.a, self.comparison.b, self.comparison.comparison())
 
     def comparison_use_current(self, which):
-        """Take a snapshot of the installation as it is now (calculated first if needed) as side A or B."""
+        """Prend une copie figée de l'installation actuelle (calculée au besoin) pour le côté A ou B."""
         if not self.ensure_calculated():
             return
         p = self.project
+        # Fige une copie indépendante afin que les modifications ultérieures n'altèrent pas la comparaison.
         self.comparison.set(which, Slot(deepcopy(p), p.meta.get("name", "Installation actuelle"), self.previous_surface(which)))
         self.refresh_comparison()
 
     def comparison_load_file(self, which):
-        """Open any installation file as side A or B and calculate it with the current settings."""
+        """Ouvre un fichier d'installation pour le côté A ou B et le calcule avec les réglages actuels."""
         path = self.view.ask_open_path()
         if not path:
             return
@@ -100,7 +105,8 @@ class Controller:
         p = self.project
         other = Project(source=deepcopy(p.source), target_cos=p.target_cos, step_kvar=p.step_kvar, defaults=p.defaults)
         try:
-            other.load(path)                                    # a file with its own source or conditions replaces ours
+            # Charge le fichier (qui peut redéfinir sa propre source ou ses conditions) puis lance son calcul.
+            other.load(path)
             other.calculate()
         except (OSError, KeyError, ValueError) as e:
             self.view.show_error(f"Impossible de comparer avec {path}\n{e}")
@@ -108,47 +114,54 @@ class Controller:
         self.comparison.set(which, Slot(other, other.meta.get("name", Path(path).name), self.previous_surface(which)))
         self.refresh_comparison()
 
-    def apply_scenario(self, key):
-        """B = a variant of A (balanced phases, aluminium cables...): "what changes if...?"."""
+    def apply_scenario(self, key, value=None):
+        """Construit B comme variante de A (phases équilibrées, câbles aluminium...) pour tester un scénario."""
         a = self.comparison.a
         if a is None:
             self.view.show_status("Choisissez d'abord l'installation de référence (A), puis un scénario pour B.")
             return
-        label, change = SCENARIOS[key]
+        scenario = SCENARIOS[key]
+        if scenario.param and value is None:
+            value = scenario.param.default
+        # Applique la modification du scénario sur une copie de A puis calcule la variante.
         variant = deepcopy(a.project)
-        change(variant)
+        scenario.change(variant, value)
         try:
             variant.calculate()
         except ValueError as e:
             self.view.show_error(str(e))
             return
-        self.comparison.set("B", Slot(variant, f"{a.name} — {label}", a.surface_m2))
+        self.comparison.set("B", Slot(variant, f"{a.name} — {scenario.title(value)}", a.surface_m2))
         self.refresh_comparison()
 
     def set_surface(self, which, square_metres):
+        # Enregistre la surface au sol ou l'efface si la valeur est nulle ou négative.
         slot = getattr(self.comparison, which.lower())
         if slot is not None:
-            slot.surface_m2 = square_metres if square_metres > 0 else None          # 0 = unknown
+            slot.surface_m2 = square_metres if square_metres > 0 else None
             self.refresh_comparison()
 
-    # ---- editing
+    # ---- édition
     def add_circuit(self):
+        # Ajoute un circuit vierge au projet et rafraîchit le tableau.
         self.project.add_circuit()
         self.view.refresh_circuits()
 
     def add_load(self):
-        """Open the 'add a load' dialog. The dialog calls make_load when the user clicks OK and shows its error if any."""
-        self.sync_settings()                                    # motors/sockets depend on the source voltage typed in the form
+        """Ouvre la boîte de dialogue d'ajout de charge, crée le circuit à la validation et affiche une erreur si besoin."""
+        # Met à jour la tension source avant d'ouvrir le formulaire, car certains types de charges en dépendent.
+        self.sync_settings()
         circuit = self.view.ask_new_load(LOAD_TYPES, self.make_load)
-        if circuit is None:                                     # cancelled
+        if circuit is None:
             return
         self.project.add_circuit(circuit)
         self.view.refresh_circuits()
         self.view.show_status(f"Charge ajoutée : {circuit.name} ({circuit.power.s_kva:.2f} kVA)")
 
     def balance_phases(self):
-        """Propose a better split of the single-phase circuits over L1/L2/L3, apply it if the user agrees, then recalculate."""
+        """Propose une répartition équilibrée des circuits monophasés sur L1/L2/L3, l'applique si confirmé et recalcule."""
         self.sync_settings()
+        # Vérifie que l'installation est triphasée et contient au moins un circuit avant de proposer un équilibrage.
         if self.project.source.phases != 3 or not self.project.circuits:
             self.view.show_status("Équilibrage des phases : il faut une source triphasée et au moins un circuit.")
             return
@@ -161,25 +174,27 @@ class Controller:
         apply_balance(self.project.circuits, proposal)
         self.project.invalidate()
         self.view.refresh_circuits()
-        self.calculate()                                         # show the new diagram right away
+        # Relance le calcul pour afficher immédiatement la nouvelle répartition.
+        self.calculate()
 
     def make_load(self, type_key, values):
+        # Construit un objet circuit à partir du type de charge choisi et des valeurs saisies.
         return make_circuit(type_key, values, self.project.source)
 
     def remove_circuit(self, row):
+        # Supprime le circuit à l'index demandé s'il est valide et met à jour l'affichage.
         if 0 <= row < len(self.project.circuits):
             self.project.remove_circuit(row)
             self.view.refresh_circuits()
 
     def inputs_changed(self):
-        """Called when a cell is edited: the displayed results no longer match the inputs."""
+        """Marque les résultats comme périmés lorsqu'une donnée d'entrée est modifiée."""
         self.project.invalidate()
         self.view.show_status("Données modifiées : relancez le calcul.")
 
-    # ---- calculation
+    # ---- calcul
     def ensure_calculated(self):
-        """Make sure the results match the current inputs: calculate now if they are missing or out of date.
-        Used by the actions that need results (comparison, export), so the user never has to know the order of the steps."""
+        """Garantit que les résultats correspondent aux entrées actuelles en lançant le calcul si nécessaire."""
         if self.project.result is not None:
             return True
         self.sync_settings()
@@ -188,16 +203,17 @@ class Controller:
         except ValueError as e:
             self.view.show_error(str(e))
             return False
-        self.view.show_results(self.project, switch_tab=False)           # refresh the other tabs, but stay where the user is
+        # Actualise les autres vues sans changer l'onglet actif de l'utilisateur.
+        self.view.show_results(self.project, switch_tab=False)
         return True
 
     def sync_settings(self):
-        """Copy what is typed in the source form (type, voltage, frequency, target cos phi, bank step,
-        ambient temperature, default installation method and insulation) into the project."""
+        """Copie les paramètres saisis dans le formulaire vers l'objet projet."""
         p = self.project
         p.source, p.target_cos, p.step_kvar, p.defaults = self.view.read_settings()
 
     def calculate(self):
+        # Synchronise les paramètres, exécute le calcul complet et publie un résumé d'état.
         self.sync_settings()
         try:
             result = self.project.calculate()

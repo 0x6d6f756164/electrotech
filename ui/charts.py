@@ -1,8 +1,4 @@
-"""The result charts (matplotlib only, no Qt). One function per chart; draw_chart() picks one by its name.
-Colors come from ui/theme.py (so the charts follow the light/dark theme of the window).
-
-The brief asks for "tables and/or charts that make it easy to compare sections, powers, currents and voltage drops".
-"""
+"""Graphiques de résultats"""
 from math import nan
 
 from matplotlib import rc_context
@@ -13,18 +9,19 @@ BAR_LABEL_SIZE = 7
 
 
 def small_font(n):
-    """Fewer pixels per bar when there are many circuits: shrink the labels."""
+    """Réduit la taille des étiquettes lorsque le nombre de circuits est élevé afin d'éviter les chevauchements."""
     return 8 if n <= 20 else 6.5
 
 
 def draw_sections(ax, project):
+    # Compare les sections calculées aux sections déjà installées sur site lorsqu'elles sont renseignées.
     p = theme.palette()
     rows = project.result.rows
     n = len(rows)
     names = [r.circuit.name for r in rows]
     computed = [r.sizing.section_mm2 if r.sizing else 0 for r in rows]
     installed = [r.circuit.installed_section_mm2 if r.circuit.installed_section_mm2 is not None else nan for r in rows]
-    has_installed = any(v == v for v in installed)                        # nan != nan
+    has_installed = any(v == v for v in installed)
     h = 0.4 if has_installed else 0.7
     y = list(range(n))
     ax.barh([i - (h / 2 if has_installed else 0) for i in y], computed, h, color=p["series"][0], label="Calculée par le programme")
@@ -39,12 +36,13 @@ def draw_sections(ax, project):
 
 
 def draw_voltage_drops(ax, project):
+    # Trace la chute de tension totale par circuit et repère la limite maximale autorisée par un marqueur vertical.
     p = theme.palette()
     rows = [r for r in project.result.rows if r.sizing]
     n = len(rows)
     y = list(range(n))
     colors = [p["series"][0] if r.sizing.ok else p["danger"] for r in rows]
-    ax.barh(y, [r.sizing.drop_pct for r in rows], 0.7, color=colors)
+    ax.barh(y, [r.sizing.total_pct for r in rows], 0.7, color=colors)
     ax.plot([r.circuit.max_drop_pct for r in rows], y, ls="none", marker="|", color=p["text"], ms=12, mew=2, label="Limite du circuit")
     ax.set_yticks(y)
     ax.set_yticklabels([r.circuit.name for r in rows], fontsize=small_font(n))
@@ -55,6 +53,7 @@ def draw_voltage_drops(ax, project):
 
 
 def draw_powers(ax, project):
+    # Représente P, Q et S par tableau, sur l'ensemble de l'installation, puis après compensation réactive.
     colors = theme.palette()["series"]
     totals, after = project.result.totals, project.result.compensation.after
     groups = [("TOTAL" if board == "ALL" else board, p) for board, p in totals.items()] + [("TOTAL après compensation", after)]
@@ -70,6 +69,7 @@ def draw_powers(ax, project):
 
 
 def draw_currents(ax, project):
+    # Compare l'amplitude efficace des courants par conducteur avant et après compensation.
     colors = theme.palette()["series"]
     names = ["L1", "L2", "L3", "N"] if project.source.phases == 3 else ["L1", "N"]
     before, after = project.result.currents_before, project.result.currents_after
@@ -85,6 +85,7 @@ def draw_currents(ax, project):
 
 
 def draw_billing(ax, project):
+    # Compare les postes mensuels moyens hors taxes de la facture MT avant et après compensation.
     colors = theme.palette()["series"]
     billing = project.result.billing
     if billing is None:
@@ -93,8 +94,10 @@ def draw_billing(ax, project):
         ax.set_title("Facture MT")
         return
 
-    def monthly(which, part):                                    # average month of the year, in DH excl. VAT
+    def monthly(which, part):
+        # Moyenne mensuelle annuelle hors taxes (DH/mois) calculée sur les saisons disponibles.
         return sum(part(getattr(billing, which)[s]) for s in billing.before) / len(billing.before)
+
     items = [("Prime fixe", lambda b: b.fixed_dh), ("Énergie des charges", lambda b: b.energy_ht),
              ("Pertes transformateur", lambda b: b.losses_ht), ("Énergie réactive", lambda b: b.reactive_dh)]
     width = 0.38
@@ -120,7 +123,7 @@ HORIZONTAL_BARS = ("Sections des câbles", "Chutes de tension")
 
 
 def draw_chart(fig, name, project):
-    """Clear the figure and draw the chart called `name` from project.result, in the colors of the current theme."""
+    """Efface la figure puis trace le graphique `name` à partir de project.result avec la palette du thème actif."""
     with rc_context(theme.mpl_rc()):
         fig.clear()
         fig.set_facecolor(theme.palette()["surface"])
@@ -131,16 +134,18 @@ def draw_chart(fig, name, project):
         fig.tight_layout()
 
 
-# ---------------------------------------------------------------- comparison of two installations (A and B)
+# ---------------------------------------------------------------- comparaison de deux installations (A et B)
 def short(name, n=34):
+    # Tronque un libellé trop long pour préserver la lisibilité de la légende.
     return name if len(name) <= n else name[:n - 1] + "…"
 
 
 def grouped_bars(ax, comparison, categories, values_a, values_b, fmt="%.0f"):
+    # Trace des barres groupées côte à côte pour comparer les installations A et B sur chaque catégorie.
     colors = theme.palette()["series"]
     width = 0.38
     for k, (slot, values) in enumerate(((comparison.a, values_a), (comparison.b, values_b))):
-        bars = ax.bar([i + (k - 0.5) * width for i in range(len(categories))], values, width, label=f"{'AB'[k]} : {short(slot.name)}", color=colors[k])
+        bars = ax.bar([i + (k - 0.5) * width for i in range(len(categories))], values, width, label=f"{'AB'[k]}", color=colors[k])
         ax.bar_label(bars, fmt=fmt, fontsize=BAR_LABEL_SIZE + 1)
     ax.set_xticks(range(len(categories)))
     ax.set_xticklabels(categories, fontsize=8)
@@ -148,18 +153,21 @@ def grouped_bars(ax, comparison, categories, values_a, values_b, fmt="%.0f"):
 
 
 def message(ax, title, text):
+    # Affiche un message centré à la place d'un graphique lorsqu'une donnée est manquante ou indisponible.
     ax.text(0.5, 0.5, text, ha="center", va="center", transform=ax.transAxes)
     ax.set_axis_off()
     ax.set_title(title)
 
 
 def compare_powers(ax, c):
+    # Compare les puissances totales P, Q et S entre les installations A et B.
     keys = (("p_kw", "P (kW)"), ("q_kvar", "Q (kvar)"), ("s_kva", "S (kVA)"))
     grouped_bars(ax, c, [label for _, label in keys], [c.values_a[k] for k, _ in keys], [c.values_b[k] for k, _ in keys])
     ax.set_title("Puissances totales")
 
 
 def compare_currents(ax, c):
+    # Compare les courants efficaces par conducteur après compensation entre A et B.
     three = c.a.project.source.phases == 3 or c.b.project.source.phases == 3
     names = ["L1", "L2", "L3", "N"] if three else ["L1", "N"]
     grab = lambda slot: [abs(slot.project.result.currents_after.get(n, 0)) if slot.project.source.phases == 3 or n in ("L1", "N") else 0 for n in names]
@@ -169,6 +177,7 @@ def compare_currents(ax, c):
 
 
 def compare_bill(ax, c):
+    # Compare les coûts annuels hors taxes par poste (avec compensation) entre les deux installations.
     if c.a.project.result.billing is None or c.b.project.result.billing is None:
         return message(ax, "Facture annuelle par poste", "Facture indisponible pour l'une des installations\n(voir l'onglet Facture MT)")
     items = (("Prime fixe", lambda b: b.fixed_dh), ("Énergie des charges", lambda b: b.energy_ht),
@@ -180,6 +189,7 @@ def compare_bill(ax, c):
 
 
 def compare_per_m2(ax, c):
+    # Compare les ratios surfaciques de puissance, d'énergie et de coût lorsque la surface est renseignée.
     keys = (("w_m2", "W/m²"), ("kwh_m2", "kWh/m²/an"), ("cost_m2", "DH/m²/an"))
     if any(c.values_a[k] is None or c.values_b[k] is None for k, _ in keys):
         return message(ax, "Indicateurs par m²", "Renseignez la surface (m²) de A et de B\npour comparer des installations de tailles différentes")
@@ -193,6 +203,7 @@ COMPARISON_CHART_NAMES = list(COMPARISON_CHARTS)
 
 
 def draw_comparison_chart(fig, name, comparison):
+    # Efface la figure puis dessine le graphique comparatif demandé avec les couleurs du thème courant.
     with rc_context(theme.mpl_rc()):
         fig.clear()
         fig.set_facecolor(theme.palette()["surface"])

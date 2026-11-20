@@ -1,5 +1,4 @@
-"""The result tables and texts, built once and shown three times: in the window, in the Excel export and in the PDF report.
-Pure Python (no Qt), so the numbers on screen and in the files can never differ.
+"""Tableaux et textes de résultats, construits une seule fois et affichés à trois endroits : dans la fenêtre, dans l'export Excel et dans le rapport PDF.
 """
 from cmath import phase
 from math import degrees
@@ -8,38 +7,40 @@ from engine.billing import SEASONS
 
 DECIDED_BY = {"current capacity": "courant admissible", "voltage drop": "chute de tension"}
 CABLE_HEADERS = ["Circuit", "S (kVA)", "Ib (A)", "Calibre (A)", "Section (mm²)", "Installée (mm²)", "Chute (%)", "Limite (%)",
-                 "Conformité", "Section imposée par", "Iz corrigé (A)", "k température", "k groupement", "Tables"]
+                 "Conformité", "Section imposée par", "Iz corrigé (A)", "k température", "k groupement"]
 POWER_HEADERS = ["Tableau", "P (kW)", "Q (kvar)", "S (kVA)", "cos φ"]
 CURRENT_HEADERS = ["Conducteur", "|I| avant (A)", "Angle avant (°)", "|I| après (A)", "Angle après (°)"]
 BILLING_HEADERS = ["Poste (DH)", "Avant : quantité", "Avant : montant", "Après : quantité", "Après : montant"]
-
-
 COMPARISON_HEADERS = ["Indicateur", "A", "B", "Écart (B − A)", "Écart (%)"]
 
 
 def dh(x):
+    # Formate un montant en dirhams à l'entier le plus proche avec des espaces comme séparateurs de milliers.
     return f"{x:,.0f}".replace(",", " ")
 
 
 def cable_table(result):
-    """-> (headers, rows, indexes of the rows to highlight in red)."""
+    """Construit le tableau de dimensionnement des câbles et retourne (en-têtes, lignes, indices des lignes en erreur)."""
     rows, red = [], []
     for r, row in enumerate(result.rows):
         c, s = row.circuit, row.sizing
         installed = "" if c.installed_section_mm2 is None else f"{c.installed_section_mm2:g}"
+        # Affiche le message d'erreur et marque la ligne en rouge si le circuit n'a pas pu être dimensionné.
         if s is None:
             rows.append([c.name, f"{c.power.s_kva:.1f}", f"{row.ib:.1f}", "", "", installed, "", "", row.error, "", "", "", "", ""])
             red.append(r)
             continue
+        # Remplit les résultats de calcul et signale en rouge toute chute de tension dépassant la limite autorisée.
         rows.append([c.name, f"{c.power.s_kva:.1f}", f"{s.ib:.1f}", s.breaker_a, f"{s.section_mm2:g}", installed,
-                     f"{s.drop_pct:.2f}", f"{c.max_drop_pct:g}", "OK" if s.ok else "Chute de tension trop élevée", DECIDED_BY[s.limited_by],
-                     f"{s.iz_a:.0f}", f"{s.k_temperature:.2f}", f"{s.k_grouping:.2f}", "provisoires" if s.provisional else "vérifiées"])
+                     f"{s.total_pct:.2f}", f"{c.max_drop_pct:g}", "OK" if s.ok else "Chute de tension trop élevée", DECIDED_BY[s.limited_by],
+                     f"{s.iz_a:.0f}", f"{s.k_temperature:.2f}", f"{s.k_grouping:.2f}"])
         if not s.ok:
             red.append(r)
     return CABLE_HEADERS, rows, red
 
 
 def power_table(result):
+    # Rassemble le bilan des puissances par tableau puis ajoute la ligne globale après compensation.
     rows = [[board, f"{p.p_kw:.1f}", f"{p.q_kvar:.1f}", f"{p.s_kva:.1f}", f"{p.cos_phi:.3f}"] for board, p in result.totals.items()]
     a = result.compensation.after
     rows.append(["TOTAL après compensation", f"{a.p_kw:.1f}", f"{a.q_kvar:.1f}", f"{a.s_kva:.1f}", f"{a.cos_phi:.3f}"])
@@ -47,6 +48,7 @@ def power_table(result):
 
 
 def compensation_text(project):
+    # Rédige la phrase de synthèse sur la batterie de condensateurs requise et les capacités par branche.
     comp = project.result.compensation
     if project.source.phases == 3:
         caps = f"{comp.c_delta_uf:.0f} µF par condensateur en triangle ({comp.c_star_uf:.0f} µF en étoile)"
@@ -57,6 +59,7 @@ def compensation_text(project):
 
 
 def current_table(result):
+    # Présente l'amplitude et l'angle de phase de chaque conducteur avant et après compensation.
     before, after = result.currents_before, result.currents_after
     rows = [[name, f"{abs(before[name]):.1f}", f"{degrees(phase(before[name])):.1f}", f"{abs(after[name]):.1f}", f"{degrees(phase(after[name])):.1f}"]
             for name in ("L1", "L2", "L3", "N")]
@@ -64,11 +67,12 @@ def current_table(result):
 
 
 def billing_table(result, season):
-    """-> (headers, rows), or None when there is no bill."""
+    """Construit le détail de la facture moyenne tension pour la saison donnée, ou retourne None si indisponible."""
     b = result.billing
     if b is None:
         return None
     before, after = b.before[season], b.after[season]
+    # Ajoute la prime fixe, chaque tranche horaire d'énergie active, les pertes transformateur, le réactif et les totaux.
     rows = [[f"Prime fixe (puissance souscrite {before.subscribed_kw:g} kW)", "", dh(before.fixed_dh), "", dh(after.fixed_dh)]]
     for slot in before.kwh_load:
         rows.append([f"Énergie des charges, {slot}", f"{dh(before.kwh_load[slot])} kWh", dh(before.dh_load[slot]),
@@ -83,6 +87,7 @@ def billing_table(result, season):
 
 
 def billing_text(result, season=SEASONS[0]):
+    # Résume le coût annuel estimé, l'économie générée par la compensation et les caractéristiques du transformateur.
     b = result.billing
     if b is None:
         return f"Facture indisponible : {result.billing_error}"
@@ -100,12 +105,11 @@ def billing_text(result, season=SEASONS[0]):
 
 
 def summary_lines(project):
-    """Key figures for the first page of the report and the 'Résumé' sheet: (label, value) pairs."""
+    """Prépare les couples (libellé, valeur) affichés sur la page de garde du rapport PDF et la feuille « Résumé »."""
     result, source, d = project.result, project.source, project.defaults
     total = result.totals["ALL"]
     failing = sum(1 for r in result.rows if r.sizing is None or not r.sizing.ok)
     provisional = any(r.sizing and r.sizing.provisional for r in result.rows)
-    comp = result.compensation
     lines = [
         ("Installation", project.meta.get("name", "Installation sans nom")),
         ("Source", f"{'triphasée' if source.phases == 3 else 'monophasée'}, {source.v_phase:g} V simple, {source.freq_hz:g} Hz"),
@@ -123,11 +127,12 @@ def summary_lines(project):
 
 
 def format_value(value, indicator):
+    # Formate la valeur d'un indicateur selon sa précision décimale, ou affiche un tiret si elle est absente.
     return "—" if value is None else f"{value:,.{indicator.decimals}f}".replace(",", " ")
 
 
 def comparison_table(comparison):
-    """-> (headers, rows, verdicts): one row per indicator, and for each row "better" / "worse" / "same" / None (for B against A)."""
+    """Construit le tableau comparatif et retourne (en-têtes, lignes, verdicts) pour B par rapport à A."""
     rows, verdicts = [], []
     for r in comparison.rows:
         ind = r.indicator

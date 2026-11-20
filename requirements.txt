@@ -1,5 +1,4 @@
 PyQt6
 matplotlib
 openpyxl
-pytest
-# optional: xlrd  (only to open old .xls files; everything else works without it)
+#xlrd  

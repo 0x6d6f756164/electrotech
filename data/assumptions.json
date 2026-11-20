@@ -1,14 +1,14 @@
 {
- "_STATUS": "PLACEHOLDER VALUES - replace with the team's choices (sheet 'Hypothèses' of the data workbook).",
- "ambient_c": 30.0,
- "method": "C",
- "insulation": "PVC",
- "drop_lighting_pct": 3.0,
- "drop_other_pct": 5.0,
+ "_STATUS": "VERIFIED - imported from donnees_poste_225_22kV.xlsx on 20261119",
+ "ambient_c": 40.0,
+ "method": "E",
+ "insulation": "PR",
+ "drop_lighting_pct": 6.0,
+ "drop_other_pct": 8.0,
  "target_cos": 0.95,
- "cos_led": 0.9,
+ "cos_led": 0.8,
  "cos_lamp": 1.0,
- "cos_socket": 0.9,
- "ku_socket": 0.5,
- "ks": null
+ "cos_socket": 0.8,
+ "ku_socket": 1.0,
+ "ks": 1.0
 }

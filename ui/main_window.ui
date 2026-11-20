@@ -209,6 +209,7 @@
              <item><widget class="QPushButton" name="useCurrentBButton"><property name="text"><string>Installation actuelle</string></property></widget></item>
              <item><widget class="QPushButton" name="loadFileBButton"><property name="text"><string>Fichier…</string></property></widget></item>
              <item><widget class="QComboBox" name="scenarioCombo"/></item>
+             <item><widget class="QDoubleSpinBox" name="scenarioValueSpin"/></item>
              <item><widget class="QPushButton" name="applyScenarioButton"><property name="text"><string>Scénario → B</string></property></widget></item>
              <item><widget class="QLabel" name="surfaceBLabel"><property name="text"><string>Surface (facultatif)</string></property></widget></item>
              <item>

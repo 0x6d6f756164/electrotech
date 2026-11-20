@@ -1,32 +1,33 @@
-"""Turn any supported file into plain rows: {sheet name: [row, row, ...]} (a row = a tuple of cell values, None for an empty cell).
+"""Convertit tout fichier pris en charge en lignes brutes : {nom_feuille: [ligne, ligne, ...]} (une ligne = un tuple de valeurs, None si vide).
 
     .xlsx .xlsm    Excel                      (openpyxl)
-    .ods           LibreOffice / OpenDocument (read here with the standard library only: an .ods file is a zip holding content.xml)
-    .xls           old Excel                  (needs the optional library xlrd)
-    .csv .tsv .txt delimited text             (separator found automatically: ; , tab |  ; UTF-8 or Windows-1252 accents)
+    .ods           LibreOffice / OpenDocument (lu avec la bibliothèque standard : un fichier .ods est une archive contenant content.xml)
+    .xls           ancien Excel               (nécessite la bibliothèque optionnelle xlrd)
+    .csv .tsv .txt texte délimité             (séparateur détecté automatiquement : ; , tabulation | ; encodage UTF-8 ou Windows-1252)
 
-For a text file the only sheet is called "Circuits". Lines that start with # before the header give the source
-parameters (they become a "Source" sheet), for example:   # Tension simple (V);230
-Everything after this step (finding the columns, parsing the values) is the same for every format: see app/importer.py.
+Pour un fichier texte, l'unique feuille s'appelle « Circuits ». Les lignes commençant par # avant l'en-tête
+indiquent les paramètres de la source (elles forment une feuille « Source »), par exemple : # Tension simple (V);230.
 """
 import csv
-import re
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-DELIMITERS = [";", "\t", ",", "|"]                      # the first one wins when two are equally frequent
+# Séparateurs testés par ordre de priorité en cas d'égalité de fréquence.
+DELIMITERS = [";", "\t", ",", "|"]
 ODS = {"office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0", "table": "urn:oasis:names:tc:opendocument:xmlns:table:1.0",
        "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0"}
-MAX_EMPTY_RUN = 64                                      # ODS files repeat empty cells/rows up to a million times: never expand that
+# Plafond appliqué aux cellules vides répétées dans les fichiers ODS pour éviter d'allouer des millions de cases inutiles.
+MAX_EMPTY_RUN = 64
 
 
 def tag(prefix, name):
+    # Construit le nom complet d'une balise XML avec son espace de noms OpenDocument.
     return "{%s}%s" % (ODS[prefix], name)
 
 
 def trim(rows):
-    """Remove the empty cells at the end of each row and the empty rows at the end of the sheet."""
+    """Supprime les cellules vides en fin de chaque ligne ainsi que les lignes vides en bas de feuille."""
     rows = [tuple(row) for row in rows]
     rows = [row[:max([i + 1 for i, v in enumerate(row) if v not in (None, "")] or [0])] for row in rows]
     while rows and not rows[-1]:
@@ -36,17 +37,19 @@ def trim(rows):
 
 # ---------------------------------------------------------------- Excel
 def read_xlsx(path):
-    from openpyxl import load_workbook                  # imported here so JSON / CSV use does not need openpyxl
+    # Importe openpyxl uniquement à la demande pour ne pas l'exiger lors de l'usage de JSON ou CSV.
+    from openpyxl import load_workbook
     try:
         wb = load_workbook(path, data_only=True, read_only=True)
         sheets = {ws.title: trim(ws.iter_rows(values_only=True)) for ws in wb.worksheets}
         wb.close()
-    except Exception as e:                              # not a zip, corrupted, wrong format...
+    except Exception as e:
         raise ValueError(f"Fichier Excel illisible : {e}") from None
     return sheets
 
 
 def read_xls(path):
+    # Charge un classeur Excel ancien format (.xls) via xlrd si la bibliothèque est installée.
     try:
         import xlrd
     except ImportError:
@@ -62,6 +65,7 @@ def read_xls(path):
 
 # ---------------------------------------------------------------- OpenDocument (.ods)
 def ods_cell_value(cell):
+    # Extrait la valeur typée d'une cellule XML OpenDocument (nombre, booléen, date ou texte).
     kind = cell.get(tag("office", "value-type"))
     if kind in ("float", "percentage", "currency"):
         return float(cell.get(tag("office", "value")))
@@ -76,6 +80,7 @@ def ods_cell_value(cell):
 
 
 def read_ods(path):
+    # Ouvre l'archive .ods, analyse content.xml et reconstitue chaque feuille ligne par ligne.
     try:
         with zipfile.ZipFile(path) as z:
             root = ET.fromstring(z.read("content.xml"))
@@ -89,6 +94,7 @@ def read_ods(path):
             for cell in row:
                 if cell.tag not in (tag("table", "table-cell"), tag("table", "covered-table-cell")):
                     continue
+                # Déplie les cellules répétées tout en plafonnant les séries de cellules vides.
                 value, repeat = ods_cell_value(cell), int(cell.get(tag("table", "number-columns-repeated"), 1))
                 cells += [value] * (min(repeat, MAX_EMPTY_RUN) if value is None else repeat)
             repeat = int(row.get(tag("table", "number-rows-repeated"), 1))
@@ -98,9 +104,10 @@ def read_ods(path):
     return sheets
 
 
-# ---------------------------------------------------------------- delimited text
+# ---------------------------------------------------------------- texte délimité
 def decode(raw):
-    for encoding in ("utf-8-sig", "cp1252"):            # Excel in French saves CSV as Windows-1252 ("ANSI")
+    # Décode les octets du fichier texte en essayant UTF-8 puis Windows-1252 (encodage CSV par défaut d'Excel en français).
+    for encoding in ("utf-8-sig", "cp1252"):
         try:
             return raw.decode(encoding)
         except UnicodeDecodeError:
@@ -109,17 +116,20 @@ def decode(raw):
 
 
 def read_delimited(path):
+    # Sépare les commentaires initiaux '#' (paramètres de source) des lignes du tableau des circuits.
     lines = decode(Path(path).read_bytes()).splitlines()
     comments, data = [], []
     for line in lines:
         if not line.strip():
             continue
-        if line.lstrip().startswith("#") and not data:  # parameter lines before the header
+        if line.lstrip().startswith("#") and not data:
             comments.append(line.lstrip().lstrip("#").strip())
         else:
             data.append(line)
     if not data:
         raise ValueError("Le fichier est vide (aucune ligne de données)")
+
+    # Détecte le séparateur le plus fréquent sur la ligne d'en-tête puis découpe les cellules.
     delimiter = max(DELIMITERS, key=lambda d: data[0].count(d))
     if data[0].count(delimiter) == 0:
         raise ValueError("Séparateur de colonnes introuvable : utilisez ; , tabulation ou |")
@@ -137,6 +147,7 @@ EXTENSIONS = sorted(READERS)
 
 
 def read_sheets(path):
+    # Vérifie l'extension et l'existence du fichier avant de déléguer la lecture au lecteur adapté.
     extension = Path(path).suffix.lower()
     if extension not in READERS:
         raise ValueError(f"Format « {extension or 'sans extension'} » non pris en charge. Formats lus : .json, " + ", ".join(EXTENSIONS))
