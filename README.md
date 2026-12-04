@@ -27,7 +27,7 @@ Built as a mini-project for the *Électrotechnique de base* course (Génie Indus
 Requirements: Python 3.10 or newer (developed and tested on 3.12).
 
 ```bash
-git clone https://github.com/<your-username>/electrotech.git
+git clone https://github.com/0x6d6f756164/electrotech.git
 cd electrotech
 pip install -r requirements.txt
 python main.py
