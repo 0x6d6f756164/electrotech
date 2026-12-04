@@ -2,13 +2,13 @@
 from dataclasses import dataclass, field
 from typing import Optional
 
-from engine.analysis import Analysis, analyze
-from app.assumptions import ASSUMPTIONS as A
-from app.importer import import_installation
-from app.writers import write_csv
-from app.phasors import build_arrows
-from engine.installation import Circuit, Conditions, Source, load_installation, save_installation
-from engine.loads import power_from_s
+from models.analysis import Analysis, analyze
+from controllers.assumptions import ASSUMPTIONS as A
+from controllers.importer import import_installation
+from controllers.writers import write_csv
+from controllers.phasors import build_arrows
+from models.installation import Circuit, Conditions, Source, load_installation, save_installation
+from models.loads import power_from_s
 
 
 @dataclass

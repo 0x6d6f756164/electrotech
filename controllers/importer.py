@@ -10,10 +10,10 @@ import re
 import unicodedata
 from pathlib import Path
 
-from app.fields import FIELDS
-from app.readers import read_sheets
-from engine.installation import Circuit, Source
-from engine.loads import power_from_s
+from controllers.fields import FIELDS
+from controllers.readers import read_sheets
+from models.installation import Circuit, Source
+from models.loads import power_from_s
 
 SOURCE_SHEET, CIRCUITS_SHEET = "Source", "Circuits"
 SOURCE_LABELS = ("Type de source (1 = mono, 3 = tri)", "Tension simple (V)", "Fréquence (Hz)")

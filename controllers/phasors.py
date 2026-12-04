@@ -7,7 +7,7 @@ from cmath import phase as angle_of
 from dataclasses import dataclass
 from math import acos, degrees
 
-from engine.totals import capacitor_phasors, circuit_phasors, live_phases
+from models.totals import capacitor_phasors, circuit_phasors, live_phases
 
 
 @dataclass(frozen=True)

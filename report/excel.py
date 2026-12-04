@@ -6,9 +6,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from app import tables
-from app.fields import FIELDS
-from engine.billing import SEASONS
+from controllers import tables
+from controllers.fields import FIELDS
+from models.billing import SEASONS
 from ui import theme
 
 # Prépare les couleurs d'en-tête et de mise en évidence des lignes non conformes à partir du thème clair.

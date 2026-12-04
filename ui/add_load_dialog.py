@@ -3,7 +3,7 @@ from pathlib import Path
 from PyQt6 import uic
 from PyQt6.QtWidgets import QDialog, QLabel, QLineEdit
 
-from engine.billing import PROFILE_NAMES
+from models.billing import PROFILE_NAMES
 
 UI_FILE = Path(__file__).with_name("add_load_dialog.ui")
 

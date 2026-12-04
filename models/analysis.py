@@ -2,11 +2,11 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from engine.billing import BillingResult, compute_billing
-from engine.cables import Sizing, size_circuit
-from engine.compensation import Compensation, compensate
-from engine.installation import Circuit, Conditions, conditions_of, validate
-from engine.totals import phase_currents, total_power
+from models.billing import BillingResult, compute_billing
+from models.cables import Sizing, size_circuit
+from models.compensation import Compensation, compensate
+from models.installation import Circuit, Conditions, conditions_of, validate
+from models.totals import phase_currents, total_power
 
 
 @dataclass

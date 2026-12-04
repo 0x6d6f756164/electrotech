@@ -3,8 +3,8 @@
 import csv
 import re
 
-from app.fields import FIELDS
-from app.importer import SOURCE_LABELS
+from controllers.fields import FIELDS
+from controllers.importer import SOURCE_LABELS
 
 
 def write_csv(path, source, circuits, delimiter=";"):

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from math import acos, sin
 from pathlib import Path
 
-from engine.installation import Conditions
+from models.installation import Conditions
 
 # Charge les tables de câbles, calibres et facteurs correctifs depuis data/cables.json.
 TABLES = json.loads((Path(__file__).parent.parent / "data" / "cables.json").read_text(encoding="utf-8"))

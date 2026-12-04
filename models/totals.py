@@ -2,8 +2,8 @@
 from cmath import rect
 from math import acos, pi, radians
 
-from engine.installation import validate
-from engine.loads import Power
+from models.installation import validate
+from models.loads import Power
 
 # Les tensions simples sont déphasées de 120° entre elles ; L1 sert de référence d'angle (0°).
 PHASE_ANGLE = {"L1": 0, "L2": -120, "L3": 120}

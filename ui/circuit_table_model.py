@@ -1,7 +1,7 @@
 """Modèle Qt du tableau des circuits"""
 from PyQt6.QtCore import QAbstractTableModel, QModelIndex, Qt, pyqtSignal
 
-from app.fields import FIELDS
+from controllers.fields import FIELDS
 
 
 class CircuitTableModel(QAbstractTableModel):

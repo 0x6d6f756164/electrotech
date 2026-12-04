@@ -8,12 +8,12 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QLayout, QMainW
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
-from app import tables
-from app.help_text import TOOLTIPS, comparison_hint, help_html
-from app.scenarios import SCENARIOS
-from engine.billing import SEASONS
-from engine.cables import INSULATIONS, METHODS
-from engine.installation import Conditions, Source
+from controllers import tables
+from controllers.help_text import TOOLTIPS, comparison_hint, help_html
+from controllers.scenarios import SCENARIOS
+from models.billing import SEASONS
+from models.cables import INSULATIONS, METHODS
+from models.installation import Conditions, Source
 from ui.add_load_dialog import AddLoadDialog
 from ui.charts import CHART_NAMES, COMPARISON_CHART_NAMES, draw_chart, draw_comparison_chart
 from ui.layout import spread

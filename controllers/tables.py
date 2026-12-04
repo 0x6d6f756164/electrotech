@@ -3,7 +3,7 @@
 from cmath import phase
 from math import degrees
 
-from engine.billing import SEASONS
+from models.billing import SEASONS
 
 DECIDED_BY = {"current capacity": "courant admissible", "voltage drop": "chute de tension"}
 CABLE_HEADERS = ["Circuit", "S (kVA)", "Ib (A)", "Calibre (A)", "Section (mm²)", "Installée (mm²)", "Chute (%)", "Limite (%)",

@@ -5,7 +5,7 @@ from math import radians
 
 from matplotlib import rc_context
 
-from app.phasors import nearest_arrow
+from controllers.phasors import nearest_arrow
 from ui import theme
 
 LINE_WIDTH = {"load": 1.3, "capacitor": 1.6, "neutral": 2.2, "total": 2.8}

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import Optional
 
-from engine.loads import Power, current_a, power_from_s
+from models.loads import Power, current_a, power_from_s
 
 
 @dataclass

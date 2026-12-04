@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from math import acos, ceil, pi, sqrt, tan
 
-from engine.loads import Power
+from models.loads import Power
 
 
 @dataclass(frozen=True)

@@ -2,11 +2,11 @@
 et l'indication étape par étape de l'onglet Comparaison. """
 from html import escape as _escape
 
-from app.fields import FIELDS
-from app.load_types import LOAD_TYPES
-from app.readers import EXTENSIONS
-from app.scenarios import SCENARIOS
-from engine.billing import PROFILES
+from controllers.fields import FIELDS
+from controllers.load_types import LOAD_TYPES
+from controllers.readers import EXTENSIONS
+from controllers.scenarios import SCENARIOS
+from models.billing import PROFILES
 
 
 def escape(text):

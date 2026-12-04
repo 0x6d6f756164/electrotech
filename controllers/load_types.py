@@ -7,11 +7,11 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import Callable, Optional
 
-from app.assumptions import ASSUMPTIONS as A
-from app.fields import choice, non_negative, number, positive, share, whole_number
-from engine.billing import PROFILE_NAMES
-from engine.installation import Circuit
-from engine.loads import lamp, misc, motor, power_from_p, socket
+from controllers.assumptions import ASSUMPTIONS as A
+from controllers.fields import choice, non_negative, number, positive, share, whole_number
+from models.billing import PROFILE_NAMES
+from models.installation import Circuit
+from models.loads import lamp, misc, motor, power_from_p, socket
 
 # Tolérance relative acceptée entre la tension d'enroulement et la tension du réseau.
 TOLERANCE = 0.10

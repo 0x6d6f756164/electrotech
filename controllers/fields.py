@@ -7,10 +7,10 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
-from engine.billing import PROFILE_NAMES
-from engine.cables import INSULATIONS, METHODS
-from engine.installation import Circuit
-from engine.loads import power_from_s
+from models.billing import PROFILE_NAMES
+from models.cables import INSULATIONS, METHODS
+from models.installation import Circuit
+from models.loads import power_from_s
 
 
 # ---------------------------------------------------------------- fonctions de saisie (lèvent ValueError avec un message clair)

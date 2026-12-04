@@ -18,7 +18,7 @@ from cmath import rect
 from dataclasses import dataclass, field, replace
 from math import radians
 
-from engine.totals import PHASE_ANGLE, circuit_phasors, phase_currents
+from models.totals import PHASE_ANGLE, circuit_phasors, phase_currents
 
 PHASES = list(PHASE_ANGLE)
 # Calcule le facteur unitaire de déphasage pour chaque phase (0°, -120°, +120°).

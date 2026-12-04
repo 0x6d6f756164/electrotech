@@ -5,7 +5,7 @@ A et B peuvent être deux fichiers (un centre de données et un centre commercia
 from dataclasses import dataclass
 from typing import Optional
 
-from engine.billing import MONTHS_PER_SEASON
+from models.billing import MONTHS_PER_SEASON
 
 
 @dataclass(frozen=True)

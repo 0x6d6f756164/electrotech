@@ -7,8 +7,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
-from app import tables
-from engine.billing import SEASONS
+from controllers import tables
+from models.billing import SEASONS
 from ui import theme
 from ui.charts import CHART_NAMES, COMPARISON_CHART_NAMES, draw_chart, draw_comparison_chart
 from ui.plots import PhasorPlot

@@ -8,7 +8,7 @@ et la fenêtre affiche un champ dédié.
 from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
-from engine.balancing import apply_balance, balance_phases
+from models.balancing import apply_balance, balance_phases
 
 # Plafond correspondant à la dernière ligne du tableau de correction de température dans data/cables.json.
 MAX_AMBIENT_C = 60.0

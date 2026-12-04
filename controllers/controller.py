@@ -3,12 +3,12 @@
 from copy import deepcopy
 from pathlib import Path
 
-from app.balance_summary import summary
-from app.comparison import ComparisonState, Slot
-from app.load_types import LOAD_TYPES, make_circuit
-from app.project import Project
-from app.scenarios import SCENARIOS
-from engine.balancing import apply_balance, balance_phases
+from controllers.balance_summary import summary
+from controllers.comparison import ComparisonState, Slot
+from controllers.load_types import LOAD_TYPES, make_circuit
+from controllers.project import Project
+from controllers.scenarios import SCENARIOS
+from models.balancing import apply_balance, balance_phases
 from report.excel import export_excel
 from report.pdf import export_pdf
 

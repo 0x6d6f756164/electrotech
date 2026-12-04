@@ -7,8 +7,8 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from app.controller import Controller
-from app.project import Project
+from controllers.controller import Controller
+from controllers.project import Project
 from ui.main_window import MainWindow
 
 qt_app = QApplication(sys.argv)
