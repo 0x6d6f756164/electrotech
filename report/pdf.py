@@ -1,22 +1,26 @@
-"""PDF report of the results (matplotlib only, no extra library): summary, tables, current diagrams, charts, bill."""
+"""Rapport PDF des résultats """
 import textwrap
 from datetime import datetime
 
+from matplotlib import rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
-from app import tables
-from engine.billing import SEASONS
-from ui.charts import CHART_NAMES, draw_chart
+from controllers import tables
+from models.billing import SEASONS
+from ui import theme
+from ui.charts import CHART_NAMES, COMPARISON_CHART_NAMES, draw_chart, draw_comparison_chart
 from ui.plots import PhasorPlot
 
-PAGE = (11.69, 8.27)                     # A4 landscape, inches
+# Format paysage A4 en pouces et nombre maximal de lignes de tableau par page.
+PAGE = (11.69, 8.27)
 ROWS_PER_PAGE = 20
-HEADER_COLOR, RED_COLOR = "#1F4E78", "#f8d7da"
+HEADER_COLOR, RED_COLOR = theme.palette("clair")["header_bg"], theme.palette("clair")["danger_bg"]
 
 
 def new_page(title):
+    # Crée une figure au format de la page et affiche le titre en haut à gauche.
     fig = Figure(figsize=PAGE)
     FigureCanvasAgg(fig)
     fig.text(0.04, 0.95, title, fontsize=15, fontweight="bold", va="top")
@@ -24,11 +28,13 @@ def new_page(title):
 
 
 def footer(fig, number):
+    # Ajoute la mention de génération et la pagination dans le bandeau inférieur.
     fig.text(0.04, 0.02, f"Mini-projet de dimensionnement électrique — généré le {datetime.now():%d/%m/%Y}", fontsize=7, color="0.4")
     fig.text(0.96, 0.02, f"Page {number}", fontsize=7, color="0.4", ha="right")
 
 
 def summary_page(project):
+    # Compose la page de synthèse à partir des paires (libellé, valeur) préparées pour le rapport.
     fig = new_page("Rapport de dimensionnement électrique")
     y = 0.86
     for label, value in tables.summary_lines(project):
@@ -40,7 +46,7 @@ def summary_page(project):
 
 
 def draw_table(ax, headers, rows, red_rows=(), font=7.5):
-    """A table that always fits the width of its axes: each column gets a share of the width proportional to its longest text."""
+    """Dessine un tableau dimensionné proportionnellement à la longueur maximale de chaque colonne."""
     ax.axis("off")
     if not rows:
         return
@@ -51,16 +57,19 @@ def draw_table(ax, headers, rows, red_rows=(), font=7.5):
     table.auto_set_font_size(False)
     table.set_fontsize(font if len(headers) > 8 else font + 1)
     table.scale(1, 1.5)
+    # Met en forme la ligne d'en-tête et surligne les lignes signalées sur la page courante.
     for col in range(len(headers)):
         cell = table[0, col]
         cell.set_facecolor(HEADER_COLOR)
         cell.set_text_props(color="white", fontweight="bold")
     for r in set(red_rows):
-        for col in range(len(headers)):
-            table[r + 1, col].set_facecolor(RED_COLOR)
+        if 0 <= r < len(rows):
+            for col in range(len(headers)):
+                table[r + 1, col].set_facecolor(RED_COLOR)
 
 
 def table_pages(title, headers, rows, red_rows=(), note=""):
+    # Découpe les grandes tables en pages de ROWS_PER_PAGE lignes avec numérotation automatique si nécessaire.
     pages, red_rows = [], set(red_rows)
     for start in range(0, max(len(rows), 1), ROWS_PER_PAGE):
         chunk = rows[start:start + ROWS_PER_PAGE]
@@ -73,7 +82,7 @@ def table_pages(title, headers, rows, red_rows=(), note=""):
 
 
 def powers_and_currents_page(project):
-    """One page: totals table, the compensation sentence, then the currents table."""
+    """Regroupe sur une même page le bilan des puissances, la synthèse de compensation et le tableau des courants."""
     fig = new_page("Puissances, compensation et courants")
     draw_table(fig.add_axes([0.03, 0.56, 0.94, 0.30]), *tables.power_table(project.result))
     fig.text(0.04, 0.52, textwrap.fill(tables.compensation_text(project), 170), fontsize=9, va="top")
@@ -82,24 +91,32 @@ def powers_and_currents_page(project):
 
 
 def chart_page(project, name):
-    """A page holding one chart: the chart is drawn directly on a page-sized figure."""
+    """Trace un graphique unique occupant la page tout en réservant l'espace du pied de page."""
     fig = Figure(figsize=PAGE)
     FigureCanvasAgg(fig)
     draw_chart(fig, name, project)
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
     return fig
 
 
-def pages(project):
+def pages(project, comparison=None):
+    # Assemble la séquence complète des pages : synthèse, câbles, puissances/courants, phaseurs, graphiques, facture et comparaison.
     result = project.result
     out = summary_page(project)
     out += table_pages("Câbles et chutes de tension", *tables.cable_table(result))
     out.append(powers_and_currents_page(project))
+
+    # Ajoute le diagramme vectoriel des courants de phase avant et après compensation.
     fig = Figure(figsize=PAGE)
     FigureCanvasAgg(fig)
     PhasorPlot(fig).draw(*project.arrows)
     fig.suptitle("Courants de phase avant et après compensation (chaque circuit est une flèche, chaînées sur chaque phase)", fontsize=11)
+    fig.tight_layout(rect=(0, 0.045, 1, 0.95))
     out.append(fig)
+
     out += [chart_page(project, name) for name in CHART_NAMES]
+
+    # Ajoute les tableaux et commentaires de facturation moyenne tension par saison, ou le message explicatif si indisponible.
     if result.billing is not None:
         for season in SEASONS:
             out += table_pages(f"Facture MT : mois d'{season}", *tables.billing_table(result, season), note=tables.billing_text(result, season))
@@ -107,11 +124,24 @@ def pages(project):
         fig = new_page("Facture MT")
         fig.text(0.04, 0.85, textwrap.fill(tables.billing_text(result), 120), fontsize=10, va="top")
         out.append(fig)
+
+    # Ajoute les tableaux et graphiques comparatifs lorsqu'une variante ou seconde installation est fournie.
+    if comparison is not None:
+        headers, rows, verdicts = tables.comparison_table(comparison)
+        note = f"A : {comparison.a.name}.   B : {comparison.b.name}.   Rouge : B est moins bon que A pour cet indicateur."
+        out += table_pages("Comparaison de deux installations", headers, rows, [i for i, v in enumerate(verdicts) if v == "worse"], note=note)
+        for name in COMPARISON_CHART_NAMES:
+            fig = Figure(figsize=PAGE)
+            FigureCanvasAgg(fig)
+            draw_comparison_chart(fig, name, comparison)
+            fig.tight_layout(rect=(0, 0.045, 1, 1))
+            out.append(fig)
     return out
 
 
-def export_pdf(project, path):
-    with PdfPages(path, metadata={"Title": "Rapport de dimensionnement électrique", "Creator": "Mini-projet électrotechnique"}) as pdf:
-        for number, fig in enumerate(pages(project), start=1):
+def export_pdf(project, path, comparison=None):
+    """Exporte le rapport PDF en forçant le thème clair pour garantir la lisibilité à l'impression."""
+    with theme.using("clair"), rc_context(theme.mpl_rc("clair")), PdfPages(path, metadata={"Title": "Rapport de dimensionnement électrique", "Creator": "Mini-projet électrotechnique"}) as pdf:
+        for number, fig in enumerate(pages(project, comparison), start=1):
             footer(fig, number)
             pdf.savefig(fig)

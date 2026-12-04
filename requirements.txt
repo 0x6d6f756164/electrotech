@@ -1,4 +1,4 @@
 PyQt6
 matplotlib
 openpyxl
-pytest
+#xlrd  

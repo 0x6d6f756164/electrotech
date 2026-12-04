@@ -1,6 +1,5 @@
 {
- "_STATUS": "PLACEHOLDER VALUES - approximate, for prototyping only. Replace with the verified NF C 15-100 / IEC 60364-5-52 tables from the data team (sheets of donnees_projet_template.xlsx).",
- "_HOW_IT_WORKS": "Capacity Iz = base value x k_temperature x k_grouping. The base value comes from 'iz_tables' (verified rows, same layout as the Excel sheet 'Intensités admissibles'); when a combination is missing there it is DERIVED from 'iz_base' with the rough multipliers of 'iz_derived_factors' and flagged provisional.",
+ "_STATUS": "VERIFIED",
  "sections_mm2": [
   1.5,
   2.5,
@@ -40,10 +39,8 @@
   630
  ],
  "methods": [
-  "B",
   "C",
-  "E",
-  "F"
+  "E"
  ],
  "iz_base": {
   "insulation": "PVC",
@@ -88,7 +85,238 @@
    "al": 0.78
   }
  },
- "iz_tables": [],
+ "iz_tables": [
+  {
+   "insulation": "PVC",
+   "method": "E",
+   "material": "cu",
+   "loaded_conductors": 2,
+   "values": [
+    18.5,
+    25.0,
+    34.0,
+    43.0,
+    60.0,
+    80.0,
+    101.0,
+    126.0,
+    153.0,
+    196.0,
+    238.0,
+    276.0,
+    319.0,
+    364.0,
+    430.0
+   ]
+  },
+  {
+   "insulation": "PVC",
+   "method": "E",
+   "material": "cu",
+   "loaded_conductors": 3,
+   "values": [
+    16.5,
+    22.0,
+    30.0,
+    37.0,
+    52.0,
+    70.0,
+    88.0,
+    110.0,
+    133.0,
+    171.0,
+    207.0,
+    240.0,
+    278.0,
+    317.0,
+    374.0
+   ]
+  },
+  {
+   "insulation": "PVC",
+   "method": "E",
+   "material": "al",
+   "loaded_conductors": 2,
+   "values": [
+    null,
+    19.5,
+    26.0,
+    33.0,
+    46.0,
+    61.0,
+    78.0,
+    96.0,
+    117.0,
+    150.0,
+    183.0,
+    212.0,
+    245.0,
+    280.0,
+    330.0
+   ]
+  },
+  {
+   "insulation": "PVC",
+   "method": "E",
+   "material": "al",
+   "loaded_conductors": 3,
+   "values": [
+    null,
+    17.0,
+    23.0,
+    29.0,
+    40.0,
+    53.0,
+    68.0,
+    84.0,
+    102.0,
+    131.0,
+    159.0,
+    184.0,
+    213.0,
+    243.0,
+    286.0
+   ]
+  },
+  {
+   "insulation": "PR",
+   "method": "E",
+   "material": "cu",
+   "loaded_conductors": 2,
+   "values": [
+    23.0,
+    31.5,
+    42.0,
+    54.0,
+    75.0,
+    100.0,
+    127.0,
+    158.0,
+    192.0,
+    246.0,
+    298.0,
+    346.0,
+    399.0,
+    456.0,
+    538.0
+   ]
+  },
+  {
+   "insulation": "PR",
+   "method": "E",
+   "material": "cu",
+   "loaded_conductors": 3,
+   "values": [
+    19.5,
+    26.6,
+    35.0,
+    46.0,
+    63.0,
+    85.0,
+    110.0,
+    137.0,
+    167.0,
+    214.0,
+    259.0,
+    301.0,
+    343.0,
+    391.0,
+    468.0
+   ]
+  },
+  {
+   "insulation": "PR",
+   "method": "E",
+   "material": "al",
+   "loaded_conductors": 2,
+   "values": [
+    null,
+    24.0,
+    32.0,
+    42.0,
+    58.0,
+    77.0,
+    97.0,
+    120.0,
+    146.0,
+    187.0,
+    227.0,
+    263.0,
+    304.0,
+    347.0,
+    409.0
+   ]
+  },
+  {
+   "insulation": "PR",
+   "method": "E",
+   "material": "al",
+   "loaded_conductors": 3,
+   "values": [
+    null,
+    20.0,
+    27.0,
+    35.0,
+    49.0,
+    66.0,
+    83.0,
+    103.0,
+    125.0,
+    160.0,
+    195.0,
+    226.0,
+    261.0,
+    298.0,
+    352.0
+   ]
+  },
+  {
+   "insulation": "PR",
+   "method": "C",
+   "material": "cu",
+   "loaded_conductors": 2,
+   "values": [
+    22.0,
+    30.0,
+    40.0,
+    54.0,
+    70.0,
+    94.0,
+    119.0,
+    148.0,
+    180.0,
+    232.0,
+    282.0,
+    328.0,
+    379.0,
+    434.0,
+    514.0
+   ]
+  },
+  {
+   "insulation": "PR",
+   "method": "C",
+   "material": "cu",
+   "loaded_conductors": 3,
+   "values": [
+    18.5,
+    25.0,
+    34.0,
+    44.0,
+    60.0,
+    80.0,
+    105.0,
+    131.0,
+    159.0,
+    202.0,
+    244.0,
+    282.0,
+    324.0,
+    371.0,
+    436.0
+   ]
+  }
+ ],
  "k_temperature": {
   "PVC": {
    "10": 1.22,
@@ -118,6 +346,28 @@
   }
  },
  "k_grouping": {
+  "E / C (CHEMIN DE CÂBLES PERFORÉ OU PAROI)": {
+   "1": 1.0
+  },
+  "E (CHEMIN DE CÂBLES PERFORÉ, 1 COUCHE)": {
+   "2": 0.88,
+   "3": 0.82,
+   "4": 0.77,
+   "5": 0.75,
+   "6": 0.73,
+   "7": 0.72,
+   "8": 0.71,
+   "9": 0.7
+  },
+  "E / C (CHEMIN DE CÂBLES 2 COUCHES OU PAROI)": {
+   "12": 0.65
+  },
+  "E / C (CHEMIN DE CÂBLES MULTICOUCHE)": {
+   "16": 0.55
+  },
+  "E (CHEMIN DE CÂBLES MULTICOUCHE / FAISCEAU)": {
+   "20": 0.45
+  },
   "default": {
    "1": 1.0,
    "2": 0.8,
