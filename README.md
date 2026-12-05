@@ -1,4 +1,4 @@
-# Électrotech
+# Power Balance Tool
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![PyQt6](https://img.shields.io/badge/GUI-PyQt6-green)
